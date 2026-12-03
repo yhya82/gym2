@@ -61,9 +61,11 @@ class DashboardRedesignTest extends TestCase
         $this->owingMember('Owes Omar');
         Member::factory()->create(['status' => MembershipStatus::Expired]);
 
+        // Outstanding › Collect opens the payment box (RecordPaymentModalTest);
+        // Expired › Renew still opens the filtered list.
         Livewire::actingAs($admin)->test(AdminDashboard::class)
             ->assertSee('1 member owes')
-            ->assertSee(route('members.index', ['status' => 'owing']), false)
+            ->assertSee("\$dispatch('record-payment', { owingOnly: true })", false)
             ->assertSee(route('members.index', ['status' => 'expired']), false)
             ->assertSee(route('expenses.index', ['create' => 1]), false)
             ->assertSee(route('plans.index', ['create' => 1]), false)

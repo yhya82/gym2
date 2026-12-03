@@ -51,6 +51,7 @@ class MemberIndex extends Component
 
     #[On('member-saved')]
     #[On('member-renewed')]
+    #[On('payment-recorded')]
     public function refreshList(): void
     {
         // Re-render happens automatically on next request; this listener's

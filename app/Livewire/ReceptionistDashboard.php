@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Member;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class ReceptionistDashboard extends Component
@@ -30,6 +31,13 @@ class ReceptionistDashboard extends Component
     public function onStatsUpdated(array $event): void
     {
         $this->stats = [...$this->stats, ...$event];
+    }
+
+    /** A renewal from this page's own boxes: recount straight away. */
+    #[On('member-renewed')]
+    public function onLocalChange(): void
+    {
+        $this->refreshStats();
     }
 
     private function refreshStats(): void

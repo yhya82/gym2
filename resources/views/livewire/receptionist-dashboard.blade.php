@@ -9,4 +9,7 @@
     @include('livewire.partials.dashboard-actions', ['isAdmin' => false])
 
     <livewire:member-form />
+    <livewire:record-payment-modal />
+    {{-- "Renew instead" from the payment box, for an expired member --}}
+    <livewire:renewal-modal />
 </div>

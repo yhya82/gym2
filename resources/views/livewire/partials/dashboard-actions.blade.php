@@ -1,12 +1,12 @@
-{{-- Quick actions. Record payment and Renew need a member chosen first —
-     payments are taken on a member's page — so they open the Members list
-     (Renew already filtered to expired). Add plan is Admin-only ($isAdmin). --}}
+{{-- Quick actions. Record payment opens the payment box with a member
+     search (RecordPaymentModal); Renew opens the Members list filtered to
+     expired. Add plan is Admin-only ($isAdmin). --}}
 @use('App\Support\DashboardUi')
 @php
     $actions = [
         // Coloured by what each does — see DashboardUi::ACTION_CARDS.
         ['label' => __('Record payment'), 'hint' => __('Take a member payment'), 'icon' => 'payments', 'tone' => 'good',
-         'href' => route('members.index')],
+         'click' => "\$dispatch('record-payment')"],
         ['label' => __('Add member'), 'hint' => __('Register someone new'), 'icon' => 'user-plus', 'tone' => 'blue',
          'click' => "\$dispatch('create-member')"],
         ['label' => __('Renew member'), 'hint' => __('Extend a membership'), 'icon' => 'refresh', 'tone' => 'good',

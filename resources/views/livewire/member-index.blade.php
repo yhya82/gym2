@@ -115,6 +115,9 @@
                             <span class="block text-gray-900 dark:text-gray-100">{{ $row['paid'] }}</span>
                             @if ($row['owed'])
                                 <span class="block text-xs font-bold text-orange-800 dark:text-orange-400">{{ __(':amount owed', ['amount' => $row['owed']]) }}</span>
+                                <button type="button" x-on:click="$dispatch('record-payment', { memberId: {{ $member->id }} })"
+                                        aria-label="{{ __('Collect :amount from :name', ['amount' => $row['owed'], 'name' => $member->full_name]) }}"
+                                        class="mt-1 inline-flex min-h-[28px] items-center bg-green-700 px-2.5 text-xs font-bold text-white hover:bg-green-800 dark:bg-green-500/20 dark:text-green-300 dark:hover:bg-green-500/30">{{ __('Collect') }}</button>
                             @endif
                         </span>
                         <span role="cell">
@@ -168,7 +171,12 @@
                             @endif
                         </p>
                         @if ($row['owed'])
-                            <span class="mt-1.5 inline-block bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">{{ __('Owes :amount', ['amount' => $row['owed']]) }}</span>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <span class="inline-block bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">{{ __('Owes :amount', ['amount' => $row['owed']]) }}</span>
+                                <button type="button" x-on:click="$dispatch('record-payment', { memberId: {{ $member->id }} })"
+                                        aria-label="{{ __('Collect :amount from :name', ['amount' => $row['owed'], 'name' => $member->full_name]) }}"
+                                        class="inline-flex min-h-[36px] items-center bg-green-700 px-3 text-xs font-bold text-white hover:bg-green-800 dark:bg-green-500/20 dark:text-green-300 dark:hover:bg-green-500/30">{{ __('Collect') }}</button>
+                            </div>
                         @endif
                     </div>
                     @include('livewire.partials.member-row-menu', ['member' => $member])
@@ -214,4 +222,5 @@
 
     <livewire:member-form />
     <livewire:renewal-modal />
+    <livewire:record-payment-modal />
 </div>

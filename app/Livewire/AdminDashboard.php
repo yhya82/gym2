@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class AdminDashboard extends Component
@@ -242,6 +243,26 @@ class AdminDashboard extends Component
     public function onStatsUpdated(array $event): void
     {
         $this->stats = [...$this->stats, ...$event];
+    }
+
+    /**
+     * A payment taken from this page's own payment box: refresh straight
+     * away rather than waiting for the queued broadcast (which also clears
+     * these caches, but only once a queue worker gets to it).
+     * Outstanding is computed per render, so it follows by itself.
+     */
+    #[On('payment-recorded')]
+    #[On('member-renewed')]
+    public function onLocalPayment(): void
+    {
+        foreach (['total_revenue', 'monthly_revenue', 'daily_revenue', 'active_members', 'expired_members'] as $key) {
+            Cache::forget("dashboard.{$key}");
+        }
+
+        $this->refreshMemberStats();
+        $this->refreshRevenueStats();
+        $this->refreshRevenueSeries();
+        unset($this->revenueCard);
     }
 
     public function onRevenueUpdated(array $event): void

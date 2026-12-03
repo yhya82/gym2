@@ -66,7 +66,8 @@
             <div class="mt-2 flex flex-wrap items-center justify-between gap-2.5">
                 @if ($outstanding['members'] > 0)
                     <span class="bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800 dark:bg-red-500/15 dark:text-red-300">{{ trans_choice(':count member owes|:count members owe', $outstanding['members']) }}</span>
-                    <a href="{{ route('members.index', ['status' => 'owing']) }}" wire:navigate class="{{ DashboardUi::btn('bad') }}">{{ __('View') }}</a>
+                    {{-- Opens the payment box listing only members who owe --}}
+                    <button type="button" x-on:click="$dispatch('record-payment', { owingOnly: true })" class="{{ DashboardUi::btn('bad') }}">{{ __('Collect') }}</button>
                 @else
                     <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('Nobody owes anything') }}</span>
                 @endif

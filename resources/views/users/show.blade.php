@@ -1,6 +1,6 @@
 @use('App\Support\AuditActions')
 
-<x-app-layout>
+<x-app-layout :title="$user->name">
     <div class="max-w-4xl space-y-6">
         <a href="{{ route('users.index') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
             <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>

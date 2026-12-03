@@ -1,117 +1,216 @@
 @php
     $isAdmin = auth()->user()->role === \App\Enums\UserRole::Admin;
     $currency = \App\Models\ApplicationSetting::current()->currency;
+    $counts = $this->counts;
+    $today = now()->startOfDay();
+
+    $chips = array_filter([
+        'all' => __('All'),
+        'active' => __('Active'),
+        'expired' => __('Expired'),
+        'owing' => __('Owing'),
+        'archived' => isset($counts['archived']) ? __('Archived') : null,
+    ]);
+
+    // Everything one row (or phone card) shows, worked out once.
+    $rowFor = function (\App\Models\Member $member) use ($currency, $today) {
+        $sub = $member->currentSubscription;
+        $state = $member->trashed() ? 'archived' : $member->status->value;
+        $days = $sub?->expiry_date ? (int) $today->diffInDays($sub->expiry_date->copy()->startOfDay(), false) : null;
+
+        return [
+            'state' => $state,
+            'plan' => $sub?->plan?->plan_name ?? '—',
+            'price' => $sub ? $currency.' '.number_format($sub->plan_price, 2) : '—',
+            'paid' => $sub ? $currency.' '.number_format($sub->amount_paid, 2) : '—',
+            // Owed: the same rule as the Owing filter and the dashboard.
+            'owed' => $sub && ! $member->trashed() && $sub->status === \App\Enums\MembershipStatus::Active && $sub->balance > 0
+                ? $currency.' '.number_format($sub->balance, 2) : null,
+            'start' => $sub?->start_date?->format('j M Y') ?? '—',
+            'expiry' => $sub?->expiry_date?->format('j M Y') ?? '—',
+            'relative' => match (true) {
+                $days === null => null,
+                $days > 0 => trans_choice('in :count day|in :count days', $days),
+                $days === 0 => __('today'),
+                default => trans_choice(':count day ago|:count days ago', abs($days)),
+            },
+            'overdue' => $days !== null && $days < 0,
+        ];
+    };
+
+    $badge = [
+        'active' => ['label' => __('Active'), 'class' => 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300', 'dot' => 'bg-green-700 dark:bg-green-400'],
+        'expired' => ['label' => __('Expired'), 'class' => 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300', 'dot' => 'bg-red-700 dark:bg-red-400'],
+        'archived' => ['label' => __('Archived'), 'class' => 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200', 'dot' => 'bg-gray-500'],
+    ];
+
+    $cols = 'grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.9fr)_minmax(0,1.1fr)_minmax(0,.9fr)_minmax(0,1fr)_minmax(0,1.1fr)_72px]';
 @endphp
 
-<div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Members') }}</h1>
-        <div class="flex items-center gap-2">
-            @if ($isAdmin)
-                <a href="{{ route('members.export', request()->only(['search', 'status'])) }}" onclick="return confirm('{{ __('Export the current member list as CSV?') }}')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-700 dark:border-green-700 bg-green-700 dark:bg-green-700 text-sm font-medium text-white hover:border-green-300 hover:bg-green-50 hover:text-green-700 dark:hover:border-green-600 dark:hover:bg-green-500/10 dark:hover:text-green-400 transition-colors">
-                    <x-icon name="download" class="h-4 w-4" />
-                    {{ __('Export CSV') }}
-                </a>
-            @endif
-            <button wire:click="$dispatch('create-member')" class="inline-flex items-center px-4 py-2 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500">
-                + {{ __('Create Member') }}
+<div class="space-y-4" x-data="{ exportOpen: false }">
+    <x-page-intro :heading="__('All members')" :description="__('Everyone registered at the gym. Search by name or phone, or filter by status.')">
+        @if ($isAdmin)
+            <button type="button" @click="exportOpen = true" aria-haspopup="dialog"
+                    class="inline-flex min-h-[44px] items-center gap-2 bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800">
+                <x-icon name="download" class="h-4 w-4" />
+                {{ __('Export CSV') }}
             </button>
+        @endif
+        <button type="button" wire:click="$dispatch('create-member')"
+                class="inline-flex min-h-[44px] items-center gap-2 bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700">
+            <x-icon name="plus" class="h-4 w-4" />
+            {{ __('Create member') }}
+        </button>
+    </x-page-intro>
+
+    {{-- Search + status chips (with counts for the current search) --}}
+    <div class="flex flex-wrap items-center gap-2.5">
+        <label class="relative flex min-w-[220px] flex-1">
+            <span class="sr-only">{{ __('Search members') }}</span>
+            <svg aria-hidden="true" class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" wire:model.live.debounce.400ms="search" placeholder="{{ __('Search by name or phone…') }}"
+                   class="min-h-[44px] w-full border-gray-300 bg-white pl-10 text-base text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 sm:text-sm">
+        </label>
+
+        <div role="group" aria-label="{{ __('Filter by status') }}" class="-mx-4 flex overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <div class="flex border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800">
+                @foreach ($chips as $key => $label)
+                    <button type="button" wire:click="setStatus('{{ $key }}')" aria-pressed="{{ $status === $key ? 'true' : 'false' }}"
+                            @class([
+                                'min-h-[42px] shrink-0 whitespace-nowrap px-3.5 text-sm font-semibold',
+                                'bg-indigo-400 text-brand-ink' => $status === $key,
+                                'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100' => $status !== $key,
+                            ])>
+                        {{ $label }} <span class="font-medium opacity-80">{{ $counts[$key] }}</span>
+                    </button>
+                @endforeach
+            </div>
         </div>
     </div>
 
-    <div class="flex flex-wrap gap-3">
-        <input
-            type="text"
-            wire:model.live.debounce.400ms="search"
-            placeholder="{{ __('Search by name or phone…') }}"
-            class="flex-1 min-w-[200px] rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-        >
+    <div wire:loading.class="opacity-60" wire:target="search,setStatus,gotoPage,nextPage,previousPage">
+        {{-- Desktop / tablet: the table (scrolls sideways in its box when narrow) --}}
+        <div class="hidden overflow-x-auto border border-gray-200 border-t-[3px] border-t-indigo-500 bg-white dark:border-gray-700 dark:border-t-indigo-500 dark:bg-gray-800 md:block">
+            <div class="min-w-[1060px]" role="table" aria-label="{{ __('Members') }}">
+                <div role="row" class="grid {{ $cols }} gap-3 bg-gray-100 px-5 py-3 text-xs font-semibold uppercase tracking-[.06em] text-gray-900 dark:bg-gray-900/60 dark:text-gray-100">
+                    <span role="columnheader">{{ __('Name') }}</span>
+                    <span role="columnheader">{{ __('Phone') }}</span>
+                    <span role="columnheader">{{ __('Plan') }}</span>
+                    <span role="columnheader" class="text-right">{{ __('Plan price') }}</span>
+                    <span role="columnheader" class="text-right">{{ __('Amount paid') }}</span>
+                    <span role="columnheader">{{ __('Status') }}</span>
+                    <span role="columnheader">{{ __('Start date') }}</span>
+                    <span role="columnheader">{{ __('Expiry') }}</span>
+                    <span role="columnheader" class="text-right">{{ __('Actions') }}</span>
+                </div>
 
-        <select wire:model.live="status" class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-            <option value="all">{{ __('All Members') }}</option>
-            <option value="active">{{ __('Active Members') }}</option>
-            <option value="expired">{{ __('Expired Members') }}</option>
-            @if ($isAdmin)
-                <option value="archived">{{ __('Archived Members') }}</option>
-            @endif
-        </select>
-    </div>
-
-    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-            <thead class="bg-gray-50 dark:bg-gray-700/50">
-                <tr class="text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    <th class="px-4 py-3">{{ __('Name') }}</th>
-                    <th class="px-4 py-3">{{ __('Phone') }}</th>
-                    <th class="px-4 py-3">{{ __('Plan') }}</th>
-                    <th class="px-4 py-3">{{ __('Plan Price') }}</th>
-                    <th class="px-4 py-3">{{ __('Amount Paid') }}</th>
-                    <th class="px-4 py-3">{{ __('Status') }}</th>
-                    <th class="px-4 py-3">{{ __('Start Date') }}</th>
-                    <th class="px-4 py-3">{{ __('Expiry') }}</th>
-                    <th class="px-4 py-3 text-right">{{ __('Actions') }}</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                 @forelse ($this->members as $member)
-                    <tr wire:key="member-{{ $member->id }}">
-                        <td class="px-4 py-3 font-medium text-gray-900 dark:text-gray-100">
-                            <a href="{{ route('members.show', $member) }}" wire:navigate class="hover:text-indigo-600 dark:hover:text-indigo-400">
-                                {{ $member->full_name }}
-                            </a>
-                        </td>
-                        <td class="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ $member->phone_number_formatted }}</td>
-                        <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $member->currentSubscription?->plan?->plan_name ?? '—' }}</td>
-                        <td class="px-4 py-3 text-gray-500 dark:text-gray-400 tabular-nums">
-                            {{ $member->currentSubscription ? $currency.' '.number_format($member->currentSubscription->plan_price, 2) : '—' }}
-                        </td>
-                        <td class="px-4 py-3 text-gray-500 dark:text-gray-400 tabular-nums">
-                            {{ $member->currentSubscription ? $currency.' '.number_format($member->currentSubscription->amount_paid, 2) : '—' }}
-                        </td>
-                        <td class="px-4 py-3">
-                            @if ($member->trashed())
-                                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ __('Archived') }}</span>
-                            @elseif ($member->status === \App\Enums\MembershipStatus::Active)
-                                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-500/10 text-green-700 dark:text-green-400">{{ __('Active') }}</span>
-                            @else
-                                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-500/10 text-red-700 dark:text-red-400">{{ __('Expired') }}</span>
+                    @php $row = $rowFor($member); @endphp
+                    <div role="row" wire:key="member-row-{{ $member->id }}" class="grid {{ $cols }} items-center gap-3 border-t border-gray-200 px-5 py-3 text-sm dark:border-gray-700">
+                        <a role="cell" href="{{ route('members.show', $member) }}" wire:navigate class="truncate font-semibold text-gray-900 hover:text-indigo-700 dark:text-gray-100 dark:hover:text-indigo-300">{{ $member->full_name }}</a>
+                        <span role="cell" class="whitespace-nowrap text-gray-600 dark:text-gray-300">{{ $member->phone_number_formatted }}</span>
+                        <span role="cell" class="truncate text-gray-700 dark:text-gray-200">{{ $row['plan'] }}</span>
+                        <span role="cell" class="whitespace-nowrap text-right tabular-nums text-gray-700 dark:text-gray-200">{{ $row['price'] }}</span>
+                        <span role="cell" class="whitespace-nowrap text-right tabular-nums">
+                            <span class="block text-gray-900 dark:text-gray-100">{{ $row['paid'] }}</span>
+                            @if ($row['owed'])
+                                <span class="block text-xs font-bold text-orange-800 dark:text-orange-400">{{ __(':amount owed', ['amount' => $row['owed']]) }}</span>
                             @endif
-                        </td>
-                        <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $member->currentSubscription?->start_date?->format('M j, Y') ?? '—' }}</td>
-                        <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $member->currentSubscription?->expiry_date?->format('M j, Y') ?? '—' }}</td>
-                        <td class="px-4 py-3">
-                            <div class="flex justify-end gap-2 text-xs font-medium">
-                                @if (! $member->trashed())
-                                    <button wire:click="$dispatch('edit-member', { memberId: {{ $member->id }} })" class="text-indigo-600 dark:text-indigo-400 hover:underline">{{ __('Edit') }}</button>
-                                    <button wire:click="$dispatch('renew-member', { memberId: {{ $member->id }} })" class="text-indigo-600 dark:text-indigo-400 hover:underline">{{ __('Renew') }}</button>
-                                    @if ($isAdmin)
-                                        <button
-                                            wire:click="archive({{ $member->id }})"
-                                            wire:confirm="{{ __('Archive :name? History will remain.', ['name' => $member->full_name]) }}"
-                                            class="text-red-600 dark:text-red-400 hover:underline"
-                                        >{{ __('Archive') }}</button>
-                                    @endif
-                                @elseif ($isAdmin)
-                                    <button wire:click="restore({{ $member->id }})" class="text-indigo-600 dark:text-indigo-400 hover:underline">{{ __('Restore') }}</button>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
+                        </span>
+                        <span role="cell">
+                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-bold {{ $badge[$row['state']]['class'] }}">
+                                <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full {{ $badge[$row['state']]['dot'] }}"></span>{{ $badge[$row['state']]['label'] }}
+                            </span>
+                        </span>
+                        <span role="cell" class="whitespace-nowrap text-gray-700 dark:text-gray-200">{{ $row['start'] }}</span>
+                        <span role="cell" class="whitespace-nowrap">
+                            <span class="block text-gray-900 dark:text-gray-100">{{ $row['expiry'] }}</span>
+                            @if ($row['relative'])
+                                <span @class(['block text-xs font-semibold', 'text-red-700 dark:text-red-400' => $row['overdue'], 'text-gray-500 dark:text-gray-400' => ! $row['overdue']])>{{ $row['relative'] }}</span>
+                            @endif
+                        </span>
+                        <span role="cell">@include('livewire.partials.member-row-menu', ['member' => $member])</span>
+                    </div>
                 @empty
-                    <tr>
-                        <td colspan="9" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">
-                            {{ __('No members found.') }}
-                            @if (! $search && $status === 'all')
-                                <br>{{ __('Create your first member to get started.') }}
-                            @endif
-                        </td>
-                    </tr>
+                    @include('livewire.partials.member-index-empty')
                 @endforelse
-            </tbody>
-        </table>
+            </div>
+        </div>
+
+        {{-- Phones: one card per member --}}
+        <div class="flex flex-col gap-2 md:hidden">
+            @forelse ($this->members as $member)
+                @php $row = $rowFor($member); @endphp
+                <article wire:key="member-card-{{ $member->id }}" @class([
+                    'flex items-start gap-2.5 border border-l-[3px] border-gray-200 bg-white py-3 pl-3.5 pr-2 dark:border-gray-700 dark:bg-gray-800',
+                    'border-l-orange-600' => $row['owed'],
+                    'border-l-green-700' => ! $row['owed'] && $row['state'] === 'active',
+                    'border-l-red-700' => ! $row['owed'] && $row['state'] === 'expired',
+                    'border-l-gray-400' => $row['state'] === 'archived',
+                ])>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('members.show', $member) }}" wire:navigate class="font-bold text-gray-900 dark:text-gray-100">{{ $member->full_name }}</a>
+                            <span class="px-1.5 py-px text-[11px] font-bold {{ $badge[$row['state']]['class'] }}">{{ $badge[$row['state']]['label'] }}</span>
+                        </div>
+                        <span class="block text-[13px] text-gray-600 dark:text-gray-300">{{ $member->phone_number_formatted }}</span>
+                        <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px]">
+                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Plan') }}</dt> <dd class="inline font-semibold text-gray-900 dark:text-gray-100">{{ $row['plan'] }}</dd></div>
+                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Price') }}</dt> <dd class="inline font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $row['price'] }}</dd></div>
+                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Started') }}</dt> <dd class="inline font-semibold text-gray-900 dark:text-gray-100">{{ $row['start'] }}</dd></div>
+                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Paid') }}</dt> <dd class="inline font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $row['paid'] }}</dd></div>
+                        </dl>
+                        <p class="mt-1 text-[13px]">
+                            <span class="text-gray-500 dark:text-gray-400">{{ __('Expires') }}</span>
+                            <b class="font-semibold text-gray-900 dark:text-gray-100">{{ $row['expiry'] }}</b>
+                            @if ($row['relative'])
+                                <span @class(['font-semibold', 'text-red-700 dark:text-red-400' => $row['overdue'], 'text-gray-500 dark:text-gray-400' => ! $row['overdue']])>· {{ $row['relative'] }}</span>
+                            @endif
+                        </p>
+                        @if ($row['owed'])
+                            <span class="mt-1.5 inline-block bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">{{ __('Owes :amount', ['amount' => $row['owed']]) }}</span>
+                        @endif
+                    </div>
+                    @include('livewire.partials.member-row-menu', ['member' => $member])
+                </article>
+            @empty
+                <div class="border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+                    @include('livewire.partials.member-index-empty')
+                </div>
+            @endforelse
+        </div>
     </div>
 
     {{ $this->members->links() }}
+
+    {{-- Export: confirm first; the file follows the current filter and search --}}
+    @if ($isAdmin)
+        <template x-teleport="body">
+            <div x-show="exportOpen" x-cloak @keydown.escape.window="exportOpen = false">
+                <x-confirm-dialog tone="green" trap="exportOpen" :title="__('Export members to CSV?')"
+                                  :note="__('The file holds names and phone numbers. The export is recorded in the audit log.')">
+                    {{ trans_choice(':count member matches the current filter.|:count members match the current filter.', $this->members->total()) }}
+                    <x-slot:footer>
+                        <button type="button" @click="exportOpen = false" class="min-h-[44px] border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700">{{ __('Cancel') }}</button>
+                        <a href="{{ $this->exportUrl() }}" @click="exportOpen = false" class="inline-flex min-h-[44px] items-center bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800">{{ __('Export CSV') }}</a>
+                    </x-slot:footer>
+                </x-confirm-dialog>
+            </div>
+        </template>
+    @endif
+
+    {{-- Archive: confirm first (Livewire state, set only after the policy check) --}}
+    @if ($archiving = $this->archiving)
+        <x-confirm-dialog :title="__('Archive :name?', ['name' => $archiving->full_name])"
+                          :note="__('Their membership and payment history are kept. An Admin can restore them from the Archived filter.')"
+                          wire:key="archive-dialog-{{ $archiving->id }}" class="!mt-0" x-on:keydown.escape.window="$wire.cancelArchive()">
+            {{ __('They disappear from the member list and can’t be renewed until restored.') }}
+            <x-slot:footer>
+                <button type="button" wire:click="cancelArchive" class="min-h-[44px] border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700">{{ __('Cancel') }}</button>
+                <button type="button" wire:click="confirmArchive" class="min-h-[44px] bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800">{{ __('Archive member') }}</button>
+            </x-slot:footer>
+        </x-confirm-dialog>
+    @endif
 
     <livewire:member-form />
     <livewire:renewal-modal />

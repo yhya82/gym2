@@ -8,19 +8,13 @@
 @endphp
 
 <div class="max-w-3xl space-y-5">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-            <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Notifications') }}</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-                {{ trans_choice('{0} You\'re all caught up.|{1} :count unread notification.|[2,*] :count unread notifications.', $this->unreadCount) }}
-            </p>
-        </div>
+    <x-page-intro :heading="__('Your notifications')" :description="trans_choice('{0} You\'re all caught up.|{1} :count unread notification.|[2,*] :count unread notifications.', $this->unreadCount)">
         @if ($this->unreadCount > 0)
             <button type="button" wire:click="markAllRead" class="min-h-[40px] px-4 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
                 {{ __('Mark all as read') }}
             </button>
         @endif
-    </div>
+    </x-page-intro>
 
     <div role="group" aria-label="{{ __('Show') }}" class="inline-flex gap-0.5 rounded-lg bg-gray-100 dark:bg-gray-700/60 p-1">
         @foreach ($filters as $key => $label)

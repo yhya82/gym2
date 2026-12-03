@@ -22,16 +22,27 @@ class ExpenseController extends Controller
     {
         $this->authorize('viewAny', Expense::class);
 
-        $expenses = Expense::query()
-            ->search(Request::query('search'))
+        $categories = ExpenseCategory::query()->orderBy('name')->get();
+
+        // The category chips: one per category, counted for the current
+        // search. An unknown id falls back to "all".
+        $category = $categories->firstWhere('id', (int) Request::query('category'))?->id;
+
+        $search = fn () => Expense::query()->search(Request::query('search'));
+        $categoryCounts = $search()
+            ->selectRaw('expense_category_id, count(*) as total')
+            ->groupBy('expense_category_id')
+            ->pluck('total', 'expense_category_id');
+        $total = $search()->count();
+
+        $expenses = $search()
+            ->when($category, fn ($q, $id) => $q->where('expense_category_id', $id))
             ->with('category')
             ->latest('expense_date')
             ->paginate(15)
             ->withQueryString();
 
-        $categories = ExpenseCategory::query()->orderBy('name')->get();
-
-        return view('expenses.index', compact('expenses', 'categories'));
+        return view('expenses.index', compact('expenses', 'categories', 'category', 'categoryCounts', 'total'));
     }
 
     public function store(StoreExpenseRequest $request): RedirectResponse

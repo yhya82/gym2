@@ -1,8 +1,5 @@
 <div class="max-w-2xl space-y-6">
-    <div>
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Settings') }}</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Branding, contact information, and regional preferences.') }}</p>
-    </div>
+    <x-page-intro :heading="__('Gym settings')" :description="__('Branding, contact information, and regional preferences.')" />
 
     @include('settings.partials.tabs', ['current' => 'settings.show'])
 

@@ -22,13 +22,22 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
-        $users = User::query()
-            ->search(Request::query('search'))
+        // Role chips, counted for the current search. An unknown role
+        // falls back to "all".
+        $roles = ['admin', 'receptionist'];
+        $role = in_array(Request::query('role'), $roles, true) ? Request::query('role') : 'all';
+
+        $search = fn () => User::query()->search(Request::query('search'));
+        $counts = ['all' => $search()->count()]
+            + collect($roles)->mapWithKeys(fn ($r) => [$r => $search()->where('role', $r)->count()])->all();
+
+        $users = $search()
+            ->when($role !== 'all', fn ($q) => $q->where('role', $role))
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
 
-        return view('users.index', compact('users'));
+        return view('users.index', compact('users', 'counts', 'role'));
     }
 
     /**

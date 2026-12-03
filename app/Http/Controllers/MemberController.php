@@ -58,6 +58,7 @@ class MemberController extends Controller
             ->search($search)
             ->when($status === 'active', fn ($q) => $q->active())
             ->when($status === 'expired', fn ($q) => $q->expired())
+            ->when($status === 'owing', fn ($q) => $q->owing())
             ->when($status === 'archived', fn ($q) => $q->archived())
             ->latest()
             ->get();

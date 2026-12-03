@@ -24,8 +24,18 @@ class PaymentController extends Controller
     {
         $this->authorize('viewAny', Payment::class);
 
-        $payments = Payment::query()
-            ->search(Request::query('search'))
+        // The period chips: key => first day it covers (null = all time).
+        $today = now()->startOfDay();
+        $periods = ['all' => null, 'today' => $today, 'month' => $today->copy()->startOfMonth(), '30d' => $today->copy()->subDays(29)];
+        $period = array_key_exists((string) Request::query('period'), $periods) ? (string) Request::query('period') : 'all';
+
+        $search = fn () => Payment::query()->search(Request::query('search'));
+        $counts = collect($periods)->map(fn ($from) => $search()
+            ->when($from, fn ($q) => $q->where('payment_date', '>=', $from->toDateString()))
+            ->count())->all();
+
+        $payments = $search()
+            ->when($periods[$period], fn ($q, $from) => $q->where('payment_date', '>=', $from->toDateString()))
             ->with([
                 'member' => fn ($query) => $query->withTrashed(),
                 'receivedBy' => fn ($query) => $query->withTrashed(),
@@ -34,7 +44,7 @@ class PaymentController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('payments.index', compact('payments'));
+        return view('payments.index', compact('payments', 'counts', 'period'));
     }
 
     /**

@@ -152,7 +152,7 @@ class DashboardRevenueCardTest extends TestCase
             ->test(AdminDashboard::class)
             ->assertSee('Revenue')
             ->assertSee(['Daily', 'Monthly', 'Yearly', 'Total'])
-            ->assertSee(['Total expenses', 'All time'])
+            ->assertSee(['Expenses', 'Money spent · all time'])
             ->assertSee('389,750.00')
             ->call('setRevenuePeriod', 'daily')
             ->assertSet('revenuePeriod', 'daily')
@@ -226,8 +226,8 @@ class DashboardRevenueCardTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(AdminDashboard::class)
             ->call('setRevenuePeriod', 'daily')
-            ->assertSee(['Outstanding', 'Payments', 'Average payment', 'per payment', 'today'])
-            ->assertSee('Live · updates as payments are recorded')
+            ->assertSee(['Outstanding', 'Payments', 'Average payment', 'Per payment', 'Today'])
+            ->assertSee('Live · updates as payments and expenses are recorded')
             ->assertSee('Live · updates as expenses are logged');
     }
 

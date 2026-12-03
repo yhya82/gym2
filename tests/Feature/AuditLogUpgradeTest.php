@@ -145,7 +145,7 @@ class AuditLogUpgradeTest extends TestCase
         ]);
 
         $this->actingAs($admin)->get('/audit-logs?search=Timed')
-            ->assertSee('Nov 28, 2026 08:30', false)
+            ->assertSee('28 Nov 2026 08:30', false)
             ->assertSee('Times in Asia/Tokyo', false);
     }
 
@@ -179,20 +179,17 @@ class AuditLogUpgradeTest extends TestCase
             ->assertDontSee('Last week entry', false);
     }
 
-    public function test_the_summary_counts_recent_activity(): void
+    public function test_export_asks_first_and_follows_the_filter(): void
     {
         $admin = $this->admin();
-        $this->entry($admin);
-        $this->entry($admin, ['action' => 'update']);
-        $this->entry($admin, ['module' => 'auth', 'action' => 'failed-login', 'description' => 'Failed login attempt']);
+        $this->entry($admin, ['module' => 'plans', 'description' => 'Plan entry']);
 
-        $response = $this->actingAs($admin)->get('/audit-logs');
-
-        $summary = $response->viewData('summary');
-        $this->assertSame(3, $summary['today']);
-        $this->assertSame(2, $summary['changes']);
-        $this->assertSame(1, $summary['failed']);
-        $this->assertSame(['name' => 'Head Admin', 'count' => 2], $summary['top']);
+        $this->actingAs($admin)->get('/audit-logs?module=plans')
+            ->assertOk()
+            ->assertSee('Export the audit log to CSV?')
+            ->assertSee('1 entry matches the current filter.')
+            ->assertSee(route('audit-logs.export', ['module' => 'plans']), false)
+            ->assertDontSee('return confirm(', false);
     }
 
     public function test_an_unknown_range_or_user_value_is_rejected(): void

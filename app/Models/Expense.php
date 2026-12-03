@@ -30,9 +30,13 @@ class Expense extends Model
         ];
     }
 
+    /**
+     * withTrashed: deleting a category (a soft delete) must not leave the
+     * expenses already logged under it without a name.
+     */
     public function category(): BelongsTo
     {
-        return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
+        return $this->belongsTo(ExpenseCategory::class, 'expense_category_id')->withTrashed();
     }
 
     public function createdBy(): BelongsTo

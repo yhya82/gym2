@@ -55,9 +55,7 @@ class AuditLogController extends Controller
         // past actions are exactly what someone may be looking into.
         $users = User::withTrashed()->orderBy('name')->get(['id', 'name', 'deleted_at']);
 
-        $summary = $this->summary($tz);
-
-        return view('audit-logs.index', compact('logs', 'modules', 'actions', 'users', 'filters', 'summary', 'tz'));
+        return view('audit-logs.index', compact('logs', 'modules', 'actions', 'users', 'filters', 'tz'));
     }
 
     /**
@@ -170,39 +168,6 @@ class AuditLogController extends Controller
             ->when($filters['user'] === 'system', fn (Builder $q) => $q->whereNull('user_id'))
             ->when(is_int($filters['user']), fn (Builder $q) => $q->byUser($filters['user']))
             ->betweenDates($filters['from'], $filters['to']);
-    }
-
-    /**
-     * The strip above the filters. Deliberately independent of the filter:
-     * it answers "what's been happening?" before anyone starts digging.
-     *
-     * @return array{today: int, changes: int, failed: int, top: ?array{name: string, count: int}}
-     */
-    private function summary(string $tz): array
-    {
-        $startOfToday = now($tz)->startOfDay()->utc();
-        $weekAgo = now()->subDays(7);
-
-        $top = AuditLog::query()
-            ->withoutSignIns()
-            ->whereNotNull('user_id')
-            ->where('created_at', '>=', now()->subDays(30))
-            ->selectRaw('user_id, count(*) as total')
-            ->groupBy('user_id')
-            ->orderByDesc('total')
-            ->first();
-
-        return [
-            'today' => AuditLog::where('created_at', '>=', $startOfToday)->count(),
-            'changes' => AuditLog::query()->withoutSignIns()
-                ->whereNotIn('action', ['export', 'permission-denied'])
-                ->where('created_at', '>=', $weekAgo)->count(),
-            'failed' => AuditLog::where('action', 'failed-login')->where('created_at', '>=', $weekAgo)->count(),
-            'top' => $top ? [
-                'name' => User::withTrashed()->find($top->user_id)?->name ?? __('Unknown'),
-                'count' => (int) $top->total,
-            ] : null,
-        ];
     }
 
     private function describeFilters(array $filters): string

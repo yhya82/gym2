@@ -23,14 +23,14 @@ $logoUrl = \App\Models\ApplicationSetting::urlFor($settings->logo);
         class="fixed lg:relative inset-y-0 left-0 z-50 w-64 lg:sidebar-collapsed:w-16 h-full -translate-x-full lg:translate-x-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-[width,transform] duration-200 ease-in-out"
     >
         <div class="h-16 shrink-0 flex items-center gap-2 px-6 lg:sidebar-collapsed:px-4 border-b border-gray-200 dark:border-gray-700">
-           @if ($logoUrl)
-                <img src="{{ $logoUrl }}"
-                alt=""class="h-8 w-8 rounded object-cover shrink-0">
+            @if ($logoUrl)
+                <img src="{{ $logoUrl }}" alt="" class="h-8 w-8 object-cover shrink-0">
             @else
-             <x-application-logo class="h-8 w-8 fill-current text-indigo-600" />
+                {{-- No logo uploaded: the gym's initial on the dark brand tile. --}}
+                <span aria-hidden="true" class="flex h-8 w-8 shrink-0 items-center justify-center bg-brand-ink text-sm font-extrabold text-indigo-400">{{ mb_strtoupper(mb_substr($settings->application_name, 0, 1)) }}</span>
             @endif
 
-             <span class="lg:sidebar-collapsed:hidden font-semibold text-gray-800 dark:text-gray-100 truncate">
+            <span class="lg:sidebar-collapsed:hidden font-extrabold tracking-tight text-gray-900 dark:text-gray-100 truncate">
                 {{ $settings->application_name }}
             </span>
         </div>

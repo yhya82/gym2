@@ -9,7 +9,7 @@ $accents = [
 $accentClasses = $accents[$accent] ?? $accents['indigo'];
 @endphp
 
-<div {{ $attributes->merge(['class' => 'rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-5 py-4 flex items-center gap-4']) }}>
+<div {{ $attributes->merge(['class' => 'border border-gray-200 border-t-[3px] border-t-indigo-500 dark:border-gray-700 dark:border-t-indigo-500 bg-white dark:bg-gray-800 px-5 py-4 flex items-center gap-4']) }}>
     @if ($icon)
         <div class="shrink-0 h-10 w-10 rounded-md flex items-center justify-center {{ $accentClasses }}">
             <x-icon :name="$icon" class="h-5 w-5" />

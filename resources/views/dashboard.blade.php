@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :title="__('Dashboard')">
     @if (auth()->user()->role === \App\Enums\UserRole::Admin)
         <livewire:admin-dashboard />
     @else

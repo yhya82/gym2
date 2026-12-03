@@ -1,9 +1,6 @@
-<x-app-layout>
+<x-app-layout :title="__('Profile')">
     <div class="max-w-3xl space-y-6">
-        <div>
-            <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Profile') }}</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Your account details and password.') }}</p>
-        </div>
+        <x-page-intro :heading="__('Your account')" :description="__('Your account details and password.')" />
 
         <livewire:profile-details />
 

@@ -81,6 +81,19 @@ class Member extends Model
     }
 
     /**
+     * Members who still owe money: an active subscription with an unpaid
+     * balance. The same rule as the dashboard's Outstanding card
+     * (AdminDashboard::outstanding), so its "View" link lists exactly the
+     * members that card counts. Archived members drop out via soft delete.
+     */
+    public function scopeOwing(Builder $query): Builder
+    {
+        return $query->whereHas('subscriptions', fn (Builder $s) => $s
+            ->where('status', MembershipStatus::Active)
+            ->where('balance', '>', 0));
+    }
+
+    /**
      * "Archived" is never a stored status value — it's derived entirely from
      * soft delete, so this just reads as the symmetric counterpart to
      * active()/expired() rather than introducing a third status value.

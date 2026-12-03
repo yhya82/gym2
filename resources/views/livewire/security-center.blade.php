@@ -33,9 +33,10 @@
 <div class="space-y-6">
     {{-- Heading + security score --}}
     <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-            <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Settings') }}</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Password policy, account lockouts and signed-in sessions.') }}</p>
+        {{-- Same look as <x-page-intro>; inline because the score card shares this row. --}}
+        <div class="min-w-0">
+            <h2 class="border-l-[5px] border-brand-hot pl-3.5 text-[26px] font-extrabold leading-tight tracking-tight text-gray-900 dark:text-gray-100">{{ __('Security center') }}</h2>
+            <p class="ml-[19px] mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Password policy, account lockouts and signed-in sessions.') }}</p>
         </div>
 
         <div class="flex items-center gap-4 {{ $cardClass }} py-3 pl-3 pr-5">

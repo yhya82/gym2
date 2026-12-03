@@ -18,7 +18,7 @@
     $timeline = $timeline->sortByDesc('date');
 @endphp
 
-<x-app-layout>
+<x-app-layout :title="$member->full_name">
     <div class="space-y-6">
         <a href="{{ route('members.index') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -30,7 +30,6 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <div class="flex items-center gap-3">
-                    <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $member->full_name }}</h1>
                     @if ($member->trashed())
                         <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ __('Archived') }}</span>
                     @elseif ($member->status === \App\Enums\MembershipStatus::Active)

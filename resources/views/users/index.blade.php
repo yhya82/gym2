@@ -1,15 +1,20 @@
-<x-app-layout>
-    <div class="space-y-4" x-data="{ showCreate: {{ $errors->hasAny(['name', 'email', 'phone_number', 'password', 'role']) ? 'true' : 'false' }}, editing: null }">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Users') }}</h1>
-            <button @click="showCreate = ! showCreate" class="inline-flex items-center px-4 py-2 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500">
-                + {{ __('Add User') }}
+<x-app-layout :title="__('Users')">
+    <div class="space-y-4" x-data="{ showCreate: {{ $errors->hasAny(['name', 'email', 'phone_number', 'password', 'role']) ? 'true' : 'false' }}, editing: null, confirm: null }">
+        <x-page-intro :heading="__('Staff accounts')" :description="__('Who can sign in and their role. Only Admins can add or deactivate staff.')">
+            <button type="button" @click="showCreate = ! showCreate" class="inline-flex min-h-[44px] items-center gap-2 bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700">
+                <x-icon name="plus" class="h-4 w-4" />
+                {{ __('Add user') }}
             </button>
-        </div>
+        </x-page-intro>
 
-        <form method="GET" action="{{ route('users.index') }}">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="{{ __('Search by name or email…') }}" onchange="this.form.submit()" class="w-full max-w-sm rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-        </form>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <x-list.search :action="route('users.index')" :placeholder="__('Search by name or email…')" :keep="['role' => $role === 'all' ? null : $role]" />
+            <x-list.chips param="role" :current="$role" :label="__('Filter by role')" :chips="[
+                'all' => [__('All'), $counts['all']],
+                'admin' => [__('Admins'), $counts['admin']],
+                'receptionist' => [__('Managers'), $counts['receptionist']],
+            ]" />
+        </div>
 
         <x-slide-over title="{{ __('New User') }}">
             <form method="POST" action="{{ route('users.store') }}" class="space-y-4">
@@ -59,59 +64,64 @@
             </form>
         </x-slide-over>
 
-        <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                <thead class="bg-gray-50 dark:bg-gray-700/50">
-                    <tr class="text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        <th class="px-4 py-3">{{ __('Name') }}</th>
-                        <th class="px-4 py-3">{{ __('Email') }}</th>
-                        <th class="px-4 py-3">{{ __('Phone') }}</th>
-                        <th class="px-4 py-3">{{ __('Role') }}</th>
-                        <th class="px-4 py-3 text-right">{{ __('Actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                    @forelse ($users as $user)
-                        <tr>
-                            <td class="px-4 py-3 font-medium">
-                                {{-- The name is the way into a user's profile (users.show). --}}
-                                <a href="{{ route('users.show', $user) }}" wire:navigate title="{{ __('View :name\'s profile', ['name' => $user->name]) }}" class="text-indigo-700 dark:text-indigo-300 hover:text-indigo-900 dark:hover:text-indigo-200 hover:underline">{{ $user->name }}</a>
-                                @if ($user->isLocked())
-                                    <span class="ml-1.5 rounded-full bg-amber-100 dark:bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-400">{{ __('Locked') }}</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $user->email }}</td>
-                            <td class="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ $user->phone_number_formatted ?? '—' }}</td>
-                            <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $user->role->value === 'receptionist' ? __('Manager') : __('Admin') }}</td>
-                            <td class="px-4 py-3">
-                                <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 text-xs font-medium">
-                                    {{-- Same size/shape as <x-change-password-button size="sm">:
-                                         indigo = edit, amber = password, red = deactivate. --}}
-                                    <button type="button" @click="editing = editing === {{ $user->id }} ? null : {{ $user->id }}"
-                                            class="inline-flex items-center gap-1.5 rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-400 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20">
-                                        <x-icon name="pencil" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ __('Edit') }}
-                                    </button>
-                                    @can('changePassword', $user)
-                                        <x-change-password-button :user-id="$user->id === auth()->id() ? null : $user->id" size="sm" />
-                                    @endcan
-                                    @unless ($user->id === auth()->id())
-                                        <form method="POST" action="{{ route('users.destroy', $user) }}" onsubmit="return confirm('{{ __('Deactivate :name?', ['name' => $user->name]) }}')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit"
-                                                    class="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20">
-                                                <x-icon name="ban" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ __('Deactivate') }}
-                                            </button>
-                                        </form>
-                                    @endunless
+        <x-list.table :label="__('Users')" actions min="720px"
+            :columns="[['label' => __('Name'), 'w' => '1.4fr'], ['label' => __('Email'), 'w' => '1.7fr'], ['label' => __('Phone'), 'w' => '1.2fr'], ['label' => __('Role'), 'w' => '.9fr']]"
+            :empty="request('search') || $role !== 'all' ? __('No users match this search or role.') : __('No users found.')">
+            @foreach ($users as $user)
+                @php
+                    $isSelf = $user->id === auth()->id();
+                    // UserPolicy::delete says why not (yourself, the last Admin).
+                    $deactivate = Gate::inspect('delete', $user);
+                @endphp
+                <x-list.row>
+                    <x-list.cell primary>
+                        {{-- The name is the way into a user's profile (users.show). --}}
+                        <a href="{{ route('users.show', $user) }}" wire:navigate class="font-semibold text-gray-900 hover:text-indigo-700 dark:text-gray-100 dark:hover:text-indigo-300">{{ $user->name }}</a>
+                        @if ($isSelf)
+                            <span class="ml-1 text-xs text-gray-500 dark:text-gray-400">({{ __('you') }})</span>
+                        @endif
+                        @if ($user->isLocked())
+                            <span class="mt-0.5 block text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ __('Locked · :count failed logins', ['count' => $user->failed_login_attempts]) }}</span>
+                        @endif
+                    </x-list.cell>
+                    <x-list.cell :label="__('Email')" class="truncate text-gray-700 dark:text-gray-200">{{ $user->email }}</x-list.cell>
+                    <x-list.cell :label="__('Phone')" class="whitespace-nowrap text-gray-700 dark:text-gray-200">{{ $user->phone_number_formatted ?? '—' }}</x-list.cell>
+                    <x-list.cell :label="__('Role')">
+                        <span @class([
+                            'inline-block px-2 py-0.5 text-xs font-bold',
+                            'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300' => $user->role->value === 'admin',
+                            'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => $user->role->value !== 'admin',
+                        ])>{{ $user->role->value === 'receptionist' ? __('Manager') : __('Admin') }}</span>
+                    </x-list.cell>
+                    <x-list.cell actions>
+                        <x-row-menu :label="__('Actions for :name', ['name' => $user->name])">
+                            <x-row-menu.item :href="$isSelf ? route('profile') : route('users.show', $user)" wire:navigate>{{ __('View profile') }}</x-row-menu.item>
+                            <x-row-menu.item x-on:click="editing = {{ $user->id }}">{{ __('Edit details') }}</x-row-menu.item>
+                            @can('changePassword', $user)
+                                <x-row-menu.item x-on:click="Livewire.dispatch('open-change-password', { userId: {{ $isSelf ? 'null' : $user->id }} })">{{ __('Change password') }}</x-row-menu.item>
+                            @endcan
+                            <x-row-menu.divider />
+                            @if ($deactivate->allowed())
+                                <x-row-menu.item danger x-on:click="confirm = {{ $user->id }}">{{ __('Deactivate…') }}</x-row-menu.item>
+                            @else
+                                <div role="menuitem" aria-disabled="true" class="px-4 py-2 text-sm">
+                                    <span class="block font-semibold text-gray-400 dark:text-gray-500">{{ __('Deactivate') }}</span>
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $deactivate->message() }}</span>
                                 </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">{{ __('No users found.') }}</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                            @endif
+                        </x-row-menu>
+                    </x-list.cell>
+                </x-list.row>
+
+                @if ($deactivate->allowed())
+                    <x-list.confirm :key="$user->id" :action="route('users.destroy', $user)"
+                                    :title="__('Deactivate :name?', ['name' => $user->name])" :cta="__('Deactivate')"
+                                    :note="__('Their past actions stay in the audit log.')">
+                        {{ __('They’re signed out straight away and can’t log in again.') }}
+                    </x-list.confirm>
+                @endif
+            @endforeach
+        </x-list.table>
 
         {{ $users->links() }}
 

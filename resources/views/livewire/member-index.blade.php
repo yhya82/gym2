@@ -28,6 +28,8 @@
                 ? $currency.' '.number_format($sub->balance, 2) : null,
             'start' => $sub?->start_date?->format('j M Y') ?? '—',
             'expiry' => $sub?->expiry_date?->format('j M Y') ?? '—',
+            // Phones: drop the year when it's this year.
+            'expiryShort' => $sub?->expiry_date?->format($sub->expiry_date->isSameYear($today) ? 'j M' : 'j M y') ?? '—',
             'relative' => match (true) {
                 $days === null => null,
                 $days > 0 => trans_choice('in :count day|in :count days', $days),
@@ -140,51 +142,52 @@
             </div>
         </div>
 
-        {{-- Phones: one card per member --}}
-        <div class="flex flex-col gap-2 md:hidden">
+        {{-- Phones: a compact table — Member / Status / Expires / ⋯. Plan,
+             price, paid and start date are on the member's page (tap the name). --}}
+        @php $phoneCols = 'grid-cols-[minmax(0,1fr)_auto_5.25rem_2.75rem]'; @endphp
+        <div class="border border-gray-200 border-t-[3px] border-t-indigo-500 bg-white dark:border-gray-700 dark:border-t-indigo-500 dark:bg-gray-800 md:hidden"
+             role="table" aria-label="{{ __('Members') }}">
+            <div role="row" class="grid {{ $phoneCols }} items-center gap-2 bg-gray-100 py-2.5 pl-3 pr-1 text-[11px] font-semibold uppercase tracking-[.06em] text-gray-900 dark:bg-gray-900/60 dark:text-gray-100">
+                <span role="columnheader">{{ __('Member') }}</span>
+                <span role="columnheader">{{ __('Status') }}</span>
+                <span role="columnheader">{{ __('Expires') }}</span>
+                <span role="columnheader"><span class="sr-only">{{ __('Actions') }}</span></span>
+            </div>
+
             @forelse ($this->members as $member)
                 @php $row = $rowFor($member); @endphp
-                <article wire:key="member-card-{{ $member->id }}" @class([
-                    'flex items-start gap-2.5 border border-l-[3px] border-gray-200 bg-white py-3 pl-3.5 pr-2 dark:border-gray-700 dark:bg-gray-800',
+                <div role="row" wire:key="member-phone-row-{{ $member->id }}" @class([
+                    'grid '.$phoneCols.' items-center gap-2 border-t border-l-[3px] border-t-gray-200 py-2.5 pl-2.5 pr-1 text-sm dark:border-t-gray-700',
                     'border-l-orange-600' => $row['owed'],
-                    'border-l-green-700' => ! $row['owed'] && $row['state'] === 'active',
-                    'border-l-red-700' => ! $row['owed'] && $row['state'] === 'expired',
-                    'border-l-gray-400' => $row['state'] === 'archived',
+                    'border-l-transparent' => ! $row['owed'],
                 ])>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <a href="{{ route('members.show', $member) }}" wire:navigate class="font-bold text-gray-900 dark:text-gray-100">{{ $member->full_name }}</a>
-                            <span class="px-1.5 py-px text-[11px] font-bold {{ $badge[$row['state']]['class'] }}">{{ $badge[$row['state']]['label'] }}</span>
-                        </div>
-                        <span class="block text-[13px] text-gray-600 dark:text-gray-300">{{ $member->phone_number_formatted }}</span>
-                        <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px]">
-                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Plan') }}</dt> <dd class="inline font-semibold text-gray-900 dark:text-gray-100">{{ $row['plan'] }}</dd></div>
-                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Price') }}</dt> <dd class="inline font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $row['price'] }}</dd></div>
-                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Started') }}</dt> <dd class="inline font-semibold text-gray-900 dark:text-gray-100">{{ $row['start'] }}</dd></div>
-                            <div><dt class="inline text-gray-500 dark:text-gray-400">{{ __('Paid') }}</dt> <dd class="inline font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $row['paid'] }}</dd></div>
-                        </dl>
-                        <p class="mt-1 text-[13px]">
-                            <span class="text-gray-500 dark:text-gray-400">{{ __('Expires') }}</span>
-                            <b class="font-semibold text-gray-900 dark:text-gray-100">{{ $row['expiry'] }}</b>
-                            @if ($row['relative'])
-                                <span @class(['font-semibold', 'text-red-700 dark:text-red-400' => $row['overdue'], 'text-gray-500 dark:text-gray-400' => ! $row['overdue']])>· {{ $row['relative'] }}</span>
-                            @endif
-                        </p>
+                    <div role="cell" class="min-w-0">
+                        <a href="{{ route('members.show', $member) }}" wire:navigate class="block truncate font-semibold text-gray-900 dark:text-gray-100">{{ $member->full_name }}</a>
+                        <span class="block truncate text-xs text-gray-600 dark:text-gray-300">{{ $member->phone_number_formatted }}</span>
                         @if ($row['owed'])
-                            <div class="mt-2 flex flex-wrap items-center gap-2">
-                                <span class="inline-block bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">{{ __('Owes :amount', ['amount' => $row['owed']]) }}</span>
+                            <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span class="text-xs font-bold text-orange-800 dark:text-orange-400">{{ __('Owes :amount', ['amount' => $row['owed']]) }}</span>
                                 <button type="button" x-on:click="$dispatch('record-payment', { memberId: {{ $member->id }} })"
                                         aria-label="{{ __('Collect :amount from :name', ['amount' => $row['owed'], 'name' => $member->full_name]) }}"
-                                        class="inline-flex min-h-[36px] items-center bg-green-700 px-3 text-xs font-bold text-white hover:bg-green-800 dark:bg-green-500/20 dark:text-green-300 dark:hover:bg-green-500/30">{{ __('Collect') }}</button>
+                                        class="inline-flex min-h-[32px] items-center bg-green-700 px-2.5 text-xs font-bold text-white hover:bg-green-800 dark:bg-green-500/20 dark:text-green-300 dark:hover:bg-green-500/30">{{ __('Collect') }}</button>
                             </div>
                         @endif
                     </div>
-                    @include('livewire.partials.member-row-menu', ['member' => $member])
-                </article>
-            @empty
-                <div class="border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-                    @include('livewire.partials.member-index-empty')
+                    <span role="cell">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-bold {{ $badge[$row['state']]['class'] }}">
+                            <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full {{ $badge[$row['state']]['dot'] }}"></span>{{ $badge[$row['state']]['label'] }}
+                        </span>
+                    </span>
+                    <span role="cell" class="text-xs leading-tight">
+                        <span class="block whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100" title="{{ $row['expiry'] }}">{{ $row['expiryShort'] }}</span>
+                        @if ($row['relative'])
+                            <span @class(['block whitespace-nowrap', 'font-semibold text-red-700 dark:text-red-400' => $row['overdue'], 'text-gray-500 dark:text-gray-400' => ! $row['overdue']])>{{ $row['relative'] }}</span>
+                        @endif
+                    </span>
+                    <span role="cell" class="flex justify-end">@include('livewire.partials.member-row-menu', ['member' => $member])</span>
                 </div>
+            @empty
+                @include('livewire.partials.member-index-empty')
             @endforelse
         </div>
     </div>

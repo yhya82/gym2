@@ -1,15 +1,15 @@
 @props(['active' => false])
 
 @php
-// Collapsed (desktop): icon only, centred — the label span is hidden by
-// lg:sidebar-collapsed:hidden in layouts/sidebar.blade.php.
-$base = 'flex min-h-[44px] items-center gap-3 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:gap-0 px-3 border-l-[3px] text-sm font-semibold';
-// Active: the dark ink block with amber text, as in the Amber design's nav.
+// Collapsed (desktop): icon only, centred; the label becomes sr-only
+// (layouts/sidebar.blade.php). Both themes: the current page gets the
+// orange edge — on an ink block (light) or an amber wash (dark).
+$base = 'relative flex min-h-[44px] items-center gap-3 border-l-[3px] px-3 text-sm font-semibold lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:gap-0 lg:sidebar-collapsed:px-0';
 $classes = ($active ?? false)
-            ? $base.' border-brand-hot bg-brand-ink text-indigo-400 dark:bg-indigo-500/15 dark:text-indigo-300'
-            : $base.' border-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white';
+    ? $base.' border-brand-hot bg-brand-ink text-indigo-400 dark:bg-indigo-400/15 dark:text-indigo-400'
+    : $base.' border-transparent text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-white [&>svg]:text-gray-500 dark:[&>svg]:text-stone-400';
 @endphp
 
-<a {{ $attributes->merge(['class' => $classes]) }}>
+<a {{ $attributes->merge(['class' => $classes]) }} @if ($active) aria-current="page" @endif>
     {{ $slot }}
 </a>

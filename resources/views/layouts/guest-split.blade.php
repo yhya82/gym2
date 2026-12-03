@@ -25,95 +25,64 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="h-full font-sans antialiased">
-        <div class="min-h-full flex">
-            @php
-                $settings = \App\Models\ApplicationSetting::current();
-                $logoUrl = \App\Models\ApplicationSetting::urlFor($settings->logo);
-            @endphp
+    <body class="h-full bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-gray-100">
+        @php
+            $settings = \App\Models\ApplicationSetting::current();
+            $logoUrl = \App\Models\ApplicationSetting::urlFor($settings->logo);
+            $initial = mb_strtoupper(mb_substr($settings->application_name, 0, 1));
+            $features = [
+                ['members', __('Members in one list'), __('Registration, renewals and who owes what, always up to date.')],
+                ['revenue', __('Every payment recorded'), __('Revenue and balances add up, to the last coin.')],
+                ['dashboard', __('Live dashboard'), __('Figures update on every screen as the desk works.')],
+                ['users', __('Staff roles'), __('Admins see the money; Managers run the front desk.')],
+            ];
+        @endphp
 
-            {{-- Feature panel — hidden on small screens so the form gets full
-                 width there rather than competing for space. --}}
-            <div class="hidden lg:flex lg:w-1/2 xl:w-3/5 flex-col justify-between bg-indigo-600 dark:bg-indigo-900 text-white px-12 py-12">
-                <div class="flex items-center gap-2">
+        <div class="flex min-h-full flex-col lg:flex-row">
+            {{-- Brand panel: near-black with amber accents. On phones it
+                 shrinks to a band with the logo and name. --}}
+            <div class="flex shrink-0 flex-col border-t-[6px] border-brand-bar bg-brand-ink text-stone-200 lg:w-1/2 lg:justify-between lg:px-14 lg:py-12 xl:w-[55%]">
+                <div class="flex items-center gap-3 px-5 py-5 lg:p-0">
                     @if ($logoUrl)
-                        <img src="{{ $logoUrl }}" alt="" class="h-9 w-9 rounded object-cover shrink-0">
+                        <img src="{{ $logoUrl }}" alt="" class="h-10 w-10 shrink-0 object-cover">
                     @else
-                        <x-application-logo class="h-9 w-9 fill-current text-white" />
+                        <span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center bg-indigo-400 text-lg font-extrabold text-brand-ink">{{ $initial }}</span>
                     @endif
-                    <span class="text-lg font-semibold">{{ $settings->application_name }}</span>
+                    <span class="min-w-0">
+                        <span class="block truncate text-[17px] font-extrabold text-stone-50">{{ $settings->application_name }}</span>
+                        @if ($settings->location)
+                            <span class="block truncate text-[13px] text-stone-400">{{ $settings->location }}</span>
+                        @endif
+                    </span>
                 </div>
 
-                <div class="max-w-md">
-                    <h1 class="text-3xl font-semibold leading-tight text-balance">
-                        {{ __('Run your gym from one place.') }}
-                    </h1>
-                    <p class="mt-4 text-indigo-100">
-                        {{ __('Members, memberships, payments, and revenue — tracked accurately and updated in real time.') }}
-                    </p>
-
+                <div class="hidden max-w-md lg:block">
+                    <p class="border-l-[5px] border-brand-hot pl-4 text-[40px] font-extrabold leading-[1.08] tracking-tight text-stone-50 [text-wrap:balance]">{{ __('Run your gym from one place.') }}</p>
+                    <p class="ml-[21px] mt-3.5 text-base text-stone-300">{{ __('Members, memberships, payments and revenue, tracked accurately and updated live.') }}</p>
                     <ul class="mt-8 space-y-4">
-                        <li class="flex items-start gap-3">
-                            <span class="mt-0.5 shrink-0 h-8 w-8 rounded-md bg-white/10 flex items-center justify-center">
-                                <x-icon name="members" class="h-4 w-4" />
-                            </span>
-                            <div>
-                                <p class="font-medium">{{ __('Centralized member management') }}</p>
-                                <p class="text-sm text-indigo-200">{{ __('Registration, renewals, and status — always up to date.') }}</p>
-                            </div>
-                        </li>
-                        <li class="flex items-start gap-3">
-                            <span class="mt-0.5 shrink-0 h-8 w-8 rounded-md bg-white/10 flex items-center justify-center">
-                                <x-icon name="revenue" class="h-4 w-4" />
-                            </span>
-                            <div>
-                                <p class="font-medium">{{ __('Accurate revenue tracking') }}</p>
-                                <p class="text-sm text-indigo-200">{{ __('Every payment recorded and reconciled automatically.') }}</p>
-                            </div>
-                        </li>
-                        <li class="flex items-start gap-3">
-                            <span class="mt-0.5 shrink-0 h-8 w-8 rounded-md bg-white/10 flex items-center justify-center">
-                                <x-icon name="dashboard" class="h-4 w-4" />
-                            </span>
-                            <div>
-                                <p class="font-medium">{{ __('Live dashboards') }}</p>
-                                <p class="text-sm text-indigo-200">{{ __('Membership and revenue figures update instantly for every device.') }}</p>
-                            </div>
-                        </li>
-                        <li class="flex items-start gap-3">
-                            <span class="mt-0.5 shrink-0 h-8 w-8 rounded-md bg-white/10 flex items-center justify-center">
-                                <x-icon name="users" class="h-4 w-4" />
-                            </span>
-                            <div>
-                                <p class="font-medium">{{ __('Role-based access') }}</p>
-                                <p class="text-sm text-indigo-200">{{ __('Admins and receptionists each see exactly what their role needs.') }}</p>
-                            </div>
-                        </li>
+                        @foreach ($features as [$icon, $title, $text])
+                            <li class="flex items-start gap-3.5">
+                                <span aria-hidden="true" class="flex h-9 w-9 shrink-0 items-center justify-center bg-indigo-400/15 text-indigo-400">
+                                    <x-icon :name="$icon" class="h-[18px] w-[18px]" />
+                                </span>
+                                <span>
+                                    <span class="block font-bold text-stone-50">{{ $title }}</span>
+                                    <span class="block text-[13px] text-stone-400">{{ $text }}</span>
+                                </span>
+                            </li>
+                        @endforeach
                     </ul>
                 </div>
 
-                <p class="text-xs text-indigo-300">&copy; {{ now()->year }} {{ $settings->application_name }}</p>
+                <p class="hidden text-xs text-stone-400 lg:block">&copy; {{ now()->year }} {{ $settings->application_name }} · {{ __('Staff access only') }}</p>
             </div>
 
-            <div class="flex-1 flex flex-col justify-center items-center px-6 py-12 bg-white dark:bg-gray-900">
-                <div class="w-full max-w-sm">
-                    <div class="lg:hidden flex items-center gap-2 mb-8 justify-center">
-                        @if ($logoUrl)
-                            <img src="{{ $logoUrl }}" alt="" class="h-9 w-9 rounded object-cover shrink-0">
-                        @else
-                            <x-application-logo class="h-9 w-9 fill-current text-indigo-600" />
-                        @endif
-                        <span class="text-lg font-semibold text-gray-800 dark:text-gray-100">{{ $settings->application_name }}</span>
-                    </div>
-
-                    <h2 class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ __('Welcome back') }}</h2>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Log in to continue.') }}</p>
-
-                    <div class="mt-8">
-                        {{ $slot }}
-                    </div>
+            {{-- The page itself (sign-in form) --}}
+            <main class="flex flex-1 items-start justify-center px-5 py-8 lg:items-center lg:py-12">
+                <div class="w-full max-w-[420px]">
+                    {{ $slot }}
                 </div>
-            </div>
+            </main>
         </div>
     </body>
 </html>

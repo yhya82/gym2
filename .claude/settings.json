@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(php -l app/Livewire/SettingsPage.php)"
+      "Bash(php -l app/Livewire/SettingsPage.php)",
+      "Bash(DB_DATABASE=gym2_testing timeout 100 php artisan tinker --execute=\"require 'C:/Users/Admin/AppData/Local/Temp/claude/f934e88b5f27afb8/a19acf1a-38d7-40a7-b4b0-2151f76b071a/scratchpad/seed-demo.php'; App\\\\Models\\\\User::factory\\(\\)->create\\(['role' => App\\\\Enums\\\\UserRole::Receptionist, 'name' => 'Awa Ceesay', 'email' => 'awa@gym.test', 'password' => bcrypt\\('password'\\)]\\); App\\\\Models\\\\ApplicationSetting::current\\(\\)->update\\(['location' => 'Kairaba Avenue, Serrekunda']\\);\")"
     ]
   }
 }

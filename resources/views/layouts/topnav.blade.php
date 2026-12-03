@@ -55,28 +55,71 @@
 
         <livewire:notification-panel />
 
-    <x-dropdown align="right" width="48">
-        <x-slot name="trigger">
-            <button aria-label="{{ __('Account menu for :name', ['name' => auth()->user()->name]) }}" class="flex min-h-[40px] items-center gap-2 border-l border-brand-ink/25 pl-3 pr-2 text-sm font-semibold text-brand-ink hover:bg-white/30">
-                {{-- Name from sm up; on phones the initials stand in, so the bar fits. --}}
-                <span class="hidden sm:inline">{{ auth()->user()->name }}</span>
-                <span aria-hidden="true" class="sm:hidden flex h-7 w-7 items-center justify-center rounded-full bg-brand-ink/10 text-xs font-bold">{{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('') }}</span>
-                <svg class="h-4 w-4 fill-current" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                </svg>
+        {{-- Account menu: who's signed in, profile, password, this device's
+             theme, log out. The theme switch drives the same store as the
+             moon button. --}}
+        @php
+            $me = auth()->user();
+            $meInitials = \Illuminate\Support\Str::of($me->name)->explode(' ')->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
+            $meAdmin = $me->role === \App\Enums\UserRole::Admin;
+            $menuItem = 'flex min-h-[42px] w-full items-center gap-3 px-4 text-left text-sm font-semibold text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700';
+        @endphp
+        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+            <button type="button" @click="open = ! open" :aria-expanded="open.toString()" aria-haspopup="menu"
+                    aria-label="{{ __('Account menu for :name', ['name' => $me->name]) }}"
+                    :class="open && 'bg-white/35'"
+                    class="flex min-h-[40px] items-center gap-2 border-l border-brand-ink/25 pl-3 pr-2 text-sm font-bold text-brand-ink hover:bg-white/30">
+                <span aria-hidden="true" class="flex h-7 w-7 items-center justify-center rounded-full bg-brand-ink/10 text-[11px] font-extrabold">{{ $meInitials }}</span>
+                {{-- Name from sm up; on phones the initials stand alone, so the bar fits. --}}
+                <span class="hidden max-w-[160px] truncate sm:inline">{{ $me->name }}</span>
+                <svg aria-hidden="true" class="h-4 w-4 fill-current transition-transform" :class="open && 'rotate-180'" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
             </button>
-        </x-slot>
 
-        <x-slot name="content">
-            <x-dropdown-link :href="route('profile')" wire:navigate>{{ __('Profile') }}</x-dropdown-link>
+            <div x-show="open" x-cloak x-transition.opacity.duration.100ms role="menu"
+                 class="absolute right-0 z-50 mt-2 w-[300px] max-w-[calc(100vw-1.5rem)] border border-gray-300 border-t-[3px] border-t-indigo-500 bg-white text-gray-900 shadow-2xl dark:border-gray-600 dark:border-t-indigo-500 dark:bg-gray-800 dark:text-gray-100">
+                <div class="flex items-center gap-3 p-4">
+                    <span aria-hidden="true" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-ink text-sm font-extrabold text-indigo-400 dark:bg-indigo-400 dark:text-brand-ink">{{ $meInitials }}</span>
+                    <span class="min-w-0">
+                        <span class="flex items-center gap-2">
+                            <b class="truncate font-extrabold">{{ $me->name }}</b>
+                            <span @class([
+                                'shrink-0 px-1.5 py-px text-[11px] font-extrabold',
+                                'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300' => $meAdmin,
+                                'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => ! $meAdmin,
+                            ])>{{ $meAdmin ? __('Admin') : __('Manager') }}</span>
+                        </span>
+                        <span class="block truncate text-[13px] text-gray-600 dark:text-gray-400">{{ $me->email }}</span>
+                    </span>
+                </div>
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none">
-                    {{ __('Log Out') }}
-                </button>
-            </form>
-        </x-slot>
-    </x-dropdown>
+                <div class="border-t border-gray-200 py-1.5 dark:border-gray-700">
+                    <a role="menuitem" href="{{ route('profile') }}" wire:navigate @click="open = false" class="{{ $menuItem }}">
+                        <x-icon name="user" class="h-[18px] w-[18px] text-gray-500 dark:text-gray-400" />{{ __('My profile') }}
+                    </a>
+                    <button role="menuitem" type="button" @click="open = false; Livewire.dispatch('open-change-password', { userId: null })" class="{{ $menuItem }}">
+                        <x-icon name="key" class="h-[18px] w-[18px] text-gray-500 dark:text-gray-400" />{{ __('Change password') }}
+                    </button>
+                </div>
+
+                <div class="border-t border-gray-200 px-4 py-3 dark:border-gray-700">
+                    <span id="menu-theme-label" class="mb-2 block text-[11px] font-bold uppercase tracking-[.08em] text-gray-500 dark:text-gray-400">{{ __('Appearance on this device') }}</span>
+                    <div role="radiogroup" aria-labelledby="menu-theme-label" class="grid grid-cols-2 border border-gray-300 dark:border-gray-600">
+                        <button type="button" role="radio" :aria-checked="(! $store.theme.dark).toString()" @click="$store.theme.dark && $store.theme.toggle()"
+                                :class="! $store.theme.dark ? 'bg-indigo-400 text-brand-ink' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'"
+                                class="min-h-[38px] text-sm font-bold">{{ __('Light') }}</button>
+                        <button type="button" role="radio" :aria-checked="$store.theme.dark.toString()" @click="! $store.theme.dark && $store.theme.toggle()"
+                                :class="$store.theme.dark ? 'bg-indigo-400 text-brand-ink' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'"
+                                class="min-h-[38px] text-sm font-bold">{{ __('Dark') }}</button>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-200 py-1.5 dark:border-gray-700">
+                    @csrf
+                    <button role="menuitem" type="submit" class="flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-sm font-bold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10">
+                        <x-icon name="logout" class="h-[18px] w-[18px]" />{{ __('Log out') }}
+                    </button>
+                </form>
+            </div>
+        </div>
     </div>
 </header>

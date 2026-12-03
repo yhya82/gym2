@@ -178,7 +178,6 @@
         @endforeach
     </div>
 
-    <livewire:change-password-modal />
 
     <div x-data="{ message: '' }" x-on:password-updated.window="message = $event.detail.message; setTimeout(() => message = '', 5000)"
          class="fixed bottom-4 right-4 z-50 max-w-sm">

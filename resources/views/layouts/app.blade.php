@@ -67,6 +67,10 @@
                         {{ $slot }}
                     </div>
                 </main>
+
+                {{-- One password box for the whole app: opened from the account
+                     menu, profiles and the Users list (open-change-password). --}}
+                <livewire:change-password-modal />
             </div>
         </div>
     </body>

@@ -1,5 +1,5 @@
 <x-app-layout :title="__('Profile')">
-    <div class="max-w-3xl space-y-6">
+    <div class="max-w-5xl space-y-5">
         <x-page-intro :heading="__('Your account')" :description="__('Your account details and password.')" />
 
         <livewire:profile-details />
@@ -9,5 +9,4 @@
              stops the last Admin from being removed. --}}
     </div>
 
-    <livewire:change-password-modal />
 </x-app-layout>

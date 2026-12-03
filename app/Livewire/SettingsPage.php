@@ -174,6 +174,60 @@ class SettingsPage extends Component
         $this->logoUpload = null;
     }
 
+    /** Currencies offered in the dropdown, code => name. */
+    public const CURRENCIES = [
+        'GMD' => 'Gambian dalasi',
+        'XOF' => 'West African CFA franc',
+        'SLE' => 'Sierra Leonean leone',
+        'GNF' => 'Guinean franc',
+        'NGN' => 'Nigerian naira',
+        'GHS' => 'Ghanaian cedi',
+        'LRD' => 'Liberian dollar',
+        'USD' => 'US dollar',
+        'EUR' => 'Euro',
+        'GBP' => 'British pound',
+    ];
+
+    /**
+     * The currency dropdown: the list above, plus the saved code if it is
+     * something else (set before the dropdown existed), so it never
+     * silently changes on the next save.
+     *
+     * @return array<string, string>
+     */
+    public function currencyOptions(): array
+    {
+        $options = self::CURRENCIES;
+
+        if ($this->currency !== '' && ! isset($options[$this->currency])) {
+            $options = [$this->currency => $this->currency] + $options;
+        }
+
+        return $options;
+    }
+
+    /**
+     * Every timezone PHP knows (the same list the 'timezone' rule accepts),
+     * labelled with its current offset from GMT: "Africa/Banjul (GMT+0)".
+     *
+     * @return array<string, string>
+     */
+    public function timezoneOptions(): array
+    {
+        $now = new \DateTimeImmutable('now');
+
+        return collect(\DateTimeZone::listIdentifiers())
+            ->mapWithKeys(function (string $zone) use ($now) {
+                $offset = (new \DateTimeZone($zone))->getOffset($now);
+                $sign = $offset < 0 ? '−' : '+';
+                $hours = intdiv(abs($offset), 3600);
+                $minutes = intdiv(abs($offset) % 3600, 60);
+
+                return [$zone => str_replace('_', ' ', $zone).' (GMT'.$sign.$hours.($minutes ? ':'.str_pad((string) $minutes, 2, '0', STR_PAD_LEFT) : '').')'];
+            })
+            ->all();
+    }
+
     public function render(): View
     {
         return view('livewire.settings-page');

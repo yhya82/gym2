@@ -25,7 +25,14 @@
         'events' => __('Security Events'),
     ];
 
-    $cardClass = 'rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800';
+    // Amber cards: thin border, 3px top edge (amber unless a card says otherwise).
+    $cardBase = 'border border-gray-200 border-t-[3px] dark:border-gray-700 bg-white dark:bg-gray-800';
+    $cardClass = $cardBase.' border-t-indigo-500 dark:border-t-indigo-500';
+    $scoreEdge = match ($score['grade']) {
+        'Strong' => 'border-t-green-700',
+        'Fair' => 'border-t-indigo-500',
+        default => 'border-t-red-700',
+    };
     $inputClass = 'block w-28 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500';
     $rowClass = 'flex flex-wrap items-center gap-x-8 gap-y-3 px-6 py-4 border-b border-gray-100 dark:border-gray-700';
 @endphp
@@ -39,7 +46,7 @@
             <p class="ml-[19px] mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Password policy, account lockouts and signed-in sessions.') }}</p>
         </div>
 
-        <div class="flex items-center gap-4 {{ $cardClass }} py-3 pl-3 pr-5">
+        <div class="flex items-center gap-4 {{ $cardBase }} {{ $scoreEdge }} py-3 pl-3 pr-5">
             <svg role="img" aria-label="{{ __('Security score :score out of 100', ['score' => $score['score']]) }}" width="64" height="64" viewBox="0 0 64 64">
                 <circle cx="32" cy="32" r="28" fill="none" stroke-width="6" class="stroke-gray-100 dark:stroke-gray-700"></circle>
                 <circle cx="32" cy="32" r="28" fill="none" stroke="{{ $ringColor }}" stroke-width="6" stroke-linecap="round"
@@ -68,23 +75,23 @@
     {{-- Stat cards --}}
     <section aria-label="{{ __('Login and session statistics') }}" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ([
-            ['label' => __('Total logins'), 'value' => $stats['total_logins'], 'hint' => __('All attempts, all time'), 'color' => 'text-gray-900 dark:text-gray-100'],
-            ['label' => __('Successful logins'), 'value' => $stats['successful_logins'], 'hint' => $stats['total_logins'] ? __(':pct% of attempts', ['pct' => round($stats['successful_logins'] / $stats['total_logins'] * 100, 1)]) : __('No attempts yet'), 'color' => 'text-green-700 dark:text-green-400'],
-            ['label' => __('Failed logins'), 'value' => $stats['failed_logins'], 'hint' => __('Includes unknown emails'), 'color' => 'text-red-700 dark:text-red-400'],
-            ['label' => __('Accounts locked right now'), 'value' => $stats['locked_accounts'], 'hint' => __('See Locked Accounts'), 'color' => 'text-amber-700 dark:text-amber-400'],
-            ['label' => __('Active sessions'), 'value' => $stats['active_sessions'], 'hint' => __('Not yet timed out'), 'color' => 'text-gray-900 dark:text-gray-100'],
-            ['label' => __('Currently online'), 'value' => $stats['online_users'], 'hint' => __('Active in the last 5 minutes'), 'color' => 'text-gray-900 dark:text-gray-100'],
+            ['label' => __('Total logins'), 'value' => $stats['total_logins'], 'hint' => __('All attempts, all time'), 'color' => 'text-gray-900 dark:text-gray-100', 'edge' => 'border-t-indigo-500'],
+            ['label' => __('Successful logins'), 'value' => $stats['successful_logins'], 'hint' => $stats['total_logins'] ? __(':pct% of attempts', ['pct' => round($stats['successful_logins'] / $stats['total_logins'] * 100, 1)]) : __('No attempts yet'), 'color' => 'text-green-700 dark:text-green-400', 'edge' => 'border-t-green-700'],
+            ['label' => __('Failed logins'), 'value' => $stats['failed_logins'], 'hint' => __('Includes unknown emails'), 'color' => 'text-red-700 dark:text-red-400', 'edge' => 'border-t-red-700'],
+            ['label' => __('Accounts locked right now'), 'value' => $stats['locked_accounts'], 'hint' => __('See Locked Accounts'), 'color' => 'text-orange-800 dark:text-orange-400', 'edge' => 'border-t-brand-hot'],
+            ['label' => __('Active sessions'), 'value' => $stats['active_sessions'], 'hint' => __('Not yet timed out'), 'color' => 'text-gray-900 dark:text-gray-100', 'edge' => 'border-t-indigo-500'],
+            ['label' => __('Currently online'), 'value' => $stats['online_users'], 'hint' => __('Active in the last 5 minutes'), 'color' => 'text-gray-900 dark:text-gray-100', 'edge' => 'border-t-indigo-500'],
         ] as $card)
-            <div class="{{ $cardClass }} p-5">
-                <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ $card['label'] }}</p>
-                <p class="mt-2 text-3xl font-bold tabular-nums {{ $card['color'] }}">{{ number_format($card['value']) }}</p>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $card['hint'] }}</p>
+            <div class="{{ $cardBase }} {{ $card['edge'] }} px-5 py-4">
+                <p class="text-xs font-semibold uppercase tracking-[.07em] text-gray-600 dark:text-gray-400">{{ $card['label'] }}</p>
+                <p class="mt-1.5 text-3xl font-extrabold tracking-tight tabular-nums {{ $card['color'] }}">{{ number_format($card['value']) }}</p>
+                <p class="mt-0.5 text-xs font-semibold text-gray-600 dark:text-gray-400">{{ $card['hint'] }}</p>
             </div>
         @endforeach
     </section>
 
     {{-- Security Center tabs --}}
-    <div role="tablist" aria-label="{{ __('Security Center sections') }}" class="flex flex-wrap gap-1 {{ $cardClass }} p-1">
+    <div role="tablist" aria-label="{{ __('Security Center sections') }}" class="inline-flex max-w-full flex-wrap border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800">
         @foreach ($tabs as $key => $label)
             <button
                 type="button"
@@ -92,9 +99,9 @@
                 aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
                 wire:click="selectTab('{{ $key }}')"
                 @class([
-                    'inline-flex items-center gap-2 min-h-[44px] px-4 rounded-md text-sm',
-                    'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-semibold' => $tab === $key,
-                    'text-gray-600 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-gray-700' => $tab !== $key,
+                    'inline-flex items-center gap-2 min-h-[44px] px-4 text-sm font-semibold',
+                    'bg-indigo-400 text-brand-ink' => $tab === $key,
+                    'text-gray-600 dark:text-gray-300 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-gray-100' => $tab !== $key,
                 ])
             >
                 {{ $label }}

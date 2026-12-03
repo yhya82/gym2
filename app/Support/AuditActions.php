@@ -28,7 +28,27 @@ final class AuditActions
         'audit' => 'Audit log',
     ];
 
-    private const GREEN = 'bg-green-100 text-green-800 dark:bg-green-500/10 dark:text-green-400';
+    /** The modules that make up "security events". */
+    public const SECURITY_MODULES = ['auth', 'security'];
+
+    /**
+     * Security events, grouped for the Security Center's filter chips and
+     * the Audit Log's matching filter. "admin" is everything else in the
+     * security modules (policy, unlocks, sessions, passwords, exports).
+     */
+    public const SECURITY_GROUPS = [
+        'threats' => ['Threats & refusals', ['failed-login', 'blocked-login', 'ip-blocked', 'threat-detected', 'account-locked']],
+        'signins' => ['Sign-ins', ['login', 'logout']],
+        'admin' => ['Admin actions', null],
+        'all' => ['All', null],
+    ];
+
+    public static function isThreat(string $action): bool
+    {
+        return in_array($action, self::SECURITY_GROUPS['threats'][1], true);
+    }
+
+    private const GREEN ='bg-green-100 text-green-800 dark:bg-green-500/10 dark:text-green-400';
 
     private const RED = 'bg-red-100 text-red-800 dark:bg-red-500/10 dark:text-red-400';
 
@@ -52,6 +72,9 @@ final class AuditActions
         'login' => ['Login', self::GREEN],
         'logout' => ['Logout', self::GREY],
         'failed-login' => ['Failed login', self::RED],
+        'blocked-login' => ['Refused', self::RED],
+        'ip-blocked' => ['IP blocked', self::RED],
+        'threat-detected' => ['Threat', self::RED],
         'permission-denied' => ['Denied', self::GREY],
         'account-locked' => ['Locked', self::AMBER],
         'account-unlocked' => ['Unlocked', self::INDIGO],
@@ -88,6 +111,7 @@ final class AuditActions
         'category_id' => 'Category',
         'plan_id' => 'Plan',
         'application_name' => 'Gym name',
+        'theme_forced_at' => 'Theme applied to every device',
         'password_min_length' => 'Minimum length',
         'password_require_uppercase' => 'Require uppercase',
         'password_require_lowercase' => 'Require lowercase',

@@ -3,7 +3,6 @@
 namespace App\Listeners;
 
 use App\Models\LoginAttempt;
-use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Request;
 
@@ -27,17 +26,6 @@ class RecordLoginAttempt
         ]);
     }
 
-    /**
-     * Failed logins, including attempts against an email that matches no
-     * account — the case audit_logs can't record (its user_id is required).
-     */
-    public function handleFailed(Failed $event): void
-    {
-        LoginAttempt::create([
-            'user_id' => $event->user?->getAuthIdentifier(),
-            'email' => (string) ($event->credentials['email'] ?? ''),
-            'ip_address' => Request::ip(),
-            'successful' => false,
-        ]);
-    }
+    // Failed logins are recorded by LogFailedLogin through
+    // LoginThreatMonitor, together with their audit entry and alerts.
 }

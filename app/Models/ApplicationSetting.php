@@ -29,6 +29,7 @@ class ApplicationSetting extends Model
         'currency',
         'timezone',
         'default_theme',
+        'theme_forced_at',
         'password_min_length',
         'password_require_uppercase',
         'password_require_lowercase',
@@ -61,6 +62,7 @@ class ApplicationSetting extends Model
     {
         return [
             'default_theme' => Theme::class,
+            'theme_forced_at' => 'datetime',
             'password_min_length' => 'integer',
             'password_require_uppercase' => 'boolean',
             'password_require_lowercase' => 'boolean',

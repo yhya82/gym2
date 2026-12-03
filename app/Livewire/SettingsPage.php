@@ -39,6 +39,13 @@ class SettingsPage extends Component
 
     public string $default_theme = 'light';
 
+    /**
+     * "Also switch devices that picked their own theme": on save, stamps
+     * theme_forced_at, and every browser drops its own choice once, on its
+     * next page load (see the theme script in the layouts).
+     */
+    public bool $apply_theme_everywhere = false;
+
     public function mount(): void
     {
         $settings = ApplicationSetting::current();
@@ -82,6 +89,10 @@ class SettingsPage extends Component
         ]);
 
         $data = collect($validated)->except('logoUpload')->all();
+
+        if ($this->apply_theme_everywhere) {
+            $data['theme_forced_at'] = now();
+        }
 
         // An empty string, not null, is what a cleared Livewire text
         // property actually holds — the column's CHECK constraint only
@@ -153,8 +164,13 @@ class SettingsPage extends Component
 
         $this->logo = $settings->fresh()->logo;
         $this->logoUpload = null;
+        $this->apply_theme_everywhere = false;
 
         $this->dispatch('settings-saved');
+
+        // The saving Admin sees the result straight away on this device,
+        // whatever was stored here before.
+        $this->dispatch('theme-saved', theme: $this->default_theme, forcedAt: $settings->theme_forced_at?->getTimestamp());
     }
 
     public function removeLogo(): void

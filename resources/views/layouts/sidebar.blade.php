@@ -83,9 +83,9 @@ $groups = array_filter([
                     <div role="separator" class="mx-2 my-2.5 hidden h-px bg-gray-200 dark:bg-stone-800 lg:sidebar-collapsed:block"></div>
                 @endif
                 <p @class([
-                    'px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-gray-500 dark:text-stone-400 lg:sidebar-collapsed:hidden',
+                    'px-3 pb-1.5 lg:pb-1 text-[11px] font-bold uppercase tracking-[.08em] text-gray-500 dark:text-stone-400 lg:sidebar-collapsed:hidden',
                     'pt-1' => $loop->first,
-                    'pt-4' => ! $loop->first,
+                    'pt-4 lg:pt-3' => ! $loop->first,
                 ])>{{ $group }}</p>
 
                 <div class="space-y-0.5">
@@ -105,22 +105,15 @@ $groups = array_filter([
             @endforeach
         </div>
 
-        {{-- Who's signed in --}}
-        <div class="flex shrink-0 items-center gap-2.5 border-t border-gray-200 p-3 dark:border-stone-800 lg:sidebar-collapsed:flex-col lg:sidebar-collapsed:px-0">
-            <a href="{{ route('profile') }}" wire:navigate title="{{ __('Your profile') }}" class="flex min-w-0 flex-1 items-center gap-2.5 lg:sidebar-collapsed:flex-none">
+        {{-- Who's signed in. Log out lives in the top bar's account menu. --}}
+        <div class="flex shrink-0 items-center border-t border-gray-200 p-3 dark:border-stone-800 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
+            <a href="{{ route('profile') }}" wire:navigate title="{{ __('Your profile') }}" class="flex min-w-0 flex-1 items-center gap-2.5 px-1 py-0.5 hover:bg-gray-100 dark:hover:bg-stone-800 lg:sidebar-collapsed:flex-none lg:sidebar-collapsed:px-0 lg:sidebar-collapsed:hover:bg-transparent">
                 <span aria-hidden="true" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-extrabold text-gray-800 dark:bg-stone-800 dark:text-stone-100">{{ $userInitials }}</span>
                 <span class="min-w-0 lg:sidebar-collapsed:sr-only">
                     <span class="block truncate text-sm font-bold text-gray-900 dark:text-stone-50">{{ $user->name }}</span>
                     <span class="block truncate text-xs text-gray-500 dark:text-stone-400">{{ $isAdmin ? __('Administrator') : __('Manager') }} · {{ __('Profile') }}</span>
                 </span>
             </a>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" aria-label="{{ __('Log out') }}" title="{{ __('Log out') }}"
-                        class="flex h-10 w-10 items-center justify-center border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:border-stone-700 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100">
-                    <x-icon name="logout" class="h-[18px] w-[18px]" />
-                </button>
-            </form>
         </div>
     </nav>
 </aside>

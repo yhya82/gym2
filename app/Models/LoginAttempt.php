@@ -11,7 +11,8 @@ class LoginAttempt extends Model
 {
     use MassPrunable;
 
-    // Append-only: written by RecordLoginAttempt, never edited.
+    // Append-only: written by RecordLoginAttempt (successes) and
+    // LoginThreatMonitor (failures and refusals), never edited.
     const UPDATED_AT = null;
 
     /**
@@ -28,12 +29,14 @@ class LoginAttempt extends Model
         'email',
         'ip_address',
         'successful',
+        'blocked',
     ];
 
     protected function casts(): array
     {
         return [
             'successful' => 'boolean',
+            'blocked' => 'boolean',
         ];
     }
 

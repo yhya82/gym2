@@ -7,10 +7,12 @@ use App\Models\AuditLog;
 use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\LoginThreatMonitor;
 use App\Services\SecurityScore;
 use App\Support\AuditActions;
 use App\Support\DeviceName;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,18 +22,34 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SecurityCenter extends Component
 {
     use WithPagination;
 
-    private const TABS = ['overview', 'policy', 'locked', 'sessions', 'events'];
+    private const TABS = ['overview', 'failed', 'policy', 'locked', 'sessions', 'events'];
+
+    /** Failed logins tab periods: key => hours back. */
+    public const FAILED_PERIODS = ['24h' => 24, '7d' => 168, '30d' => 720];
+
+    #[Url(as: 'period')]
+    public string $failedPeriod = '24h';
+
+    /** Security Events tab periods: key => hours back (null = all time). */
+    public const EVENT_PERIODS = ['24h' => 24, '7d' => 168, '30d' => 720, 'all' => null];
+
+    #[Url(as: 'events')]
+    public string $eventGroup = 'threats';
+
+    #[Url(as: 'since')]
+    public string $eventPeriod = '7d';
+
+    #[Url(as: 'q', except: '')]
+    public string $eventSearch = '';
 
     /** A session counts as "online" if it was active this recently. */
     private const ONLINE_MINUTES = 5;
-
-    /** Audit-log modules shown as security events. */
-    private const EVENT_MODULES = ['auth', 'security'];
 
     #[Url(as: 'tab')]
     public string $tab = 'overview';
@@ -65,12 +83,139 @@ class SecurityCenter extends Component
             $this->tab = 'overview';
         }
 
+        if (! array_key_exists($this->failedPeriod, self::FAILED_PERIODS)) {
+            $this->failedPeriod = '24h';
+        }
+
+        if (! array_key_exists($this->eventGroup, AuditActions::SECURITY_GROUPS)) {
+            $this->eventGroup = 'threats';
+        }
+
+        if (! array_key_exists($this->eventPeriod, self::EVENT_PERIODS)) {
+            $this->eventPeriod = '7d';
+        }
+
         $this->fillPolicyForm();
     }
 
     public function selectTab(string $tab): void
     {
         $this->tab = in_array($tab, self::TABS, true) ? $tab : 'overview';
+    }
+
+    public function setFailedPeriod(string $period): void
+    {
+        $this->failedPeriod = array_key_exists($period, self::FAILED_PERIODS) ? $period : '24h';
+        unset($this->failedLogins);
+    }
+
+    // --------------------------------------------------------- failed logins
+
+    #[Computed]
+    public function failedLogins(): Collection
+    {
+        return app(LoginThreatMonitor::class)->failuresByEmail($this->failedSince());
+    }
+
+    #[Computed]
+    public function threats(): Collection
+    {
+        return app(LoginThreatMonitor::class)->currentThreats();
+    }
+
+    /** The Failed logins table as a CSV, for the selected period. */
+    public function exportFailedLogins(): StreamedResponse
+    {
+        $this->authorizeAdmin();
+
+        $rows = app(LoginThreatMonitor::class)->failuresByEmail($this->failedSince(), limit: 10000);
+        $period = $this->failedPeriod;
+
+        app(AuditLogger::class)->log('export', 'security', "Exported failed logins ({$period}, {$rows->count()} emails).");
+
+        // A leading = + - @ would make a spreadsheet run the cell as a formula.
+        $safe = fn (?string $v) => $v !== null && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
+
+        return response()->streamDownload(function () use ($rows, $safe) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Email', 'Account', 'Failed attempts', 'Refused while blocked', 'IP addresses', 'Last attempt (UTC)', 'Locked now']);
+
+            foreach ($rows as $row) {
+                fputcsv($out, [
+                    $safe($row['email']),
+                    $row['user'] ? $safe($row['user']->name) : 'No account',
+                    $row['attempts'],
+                    $row['blocked'],
+                    implode(' ', $row['ips']),
+                    $row['last_at']->utc()->format('Y-m-d H:i:s'),
+                    $row['user']?->locked_until?->isFuture() ? 'Yes' : 'No',
+                ]);
+            }
+
+            fclose($out);
+        }, "failed-logins-{$period}-".now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function failedSince(): Carbon
+    {
+        return now()->subHours(self::FAILED_PERIODS[$this->failedPeriod] ?? 24);
+    }
+
+    // --------------------------------------------------------- security events
+
+    public function setEventGroup(string $group): void
+    {
+        $this->eventGroup = array_key_exists($group, AuditActions::SECURITY_GROUPS) ? $group : 'threats';
+        $this->resetPage('eventsPage');
+    }
+
+    public function setEventPeriod(string $period): void
+    {
+        $this->eventPeriod = array_key_exists($period, self::EVENT_PERIODS) ? $period : '7d';
+        $this->resetPage('eventsPage');
+    }
+
+    public function updatedEventSearch(): void
+    {
+        $this->eventSearch = mb_substr(trim($this->eventSearch), 0, 100);
+        $this->resetPage('eventsPage');
+    }
+
+    /** Events for the current period + search, before the group chip. */
+    private function eventQuery(string $group): Builder
+    {
+        $hours = self::EVENT_PERIODS[$this->eventPeriod] ?? null;
+
+        return AuditLog::query()
+            ->securityEvents($group)
+            ->when($hours, fn (Builder $q) => $q->where('created_at', '>=', now()->subHours($hours)))
+            ->search($this->eventSearch ?: null);
+    }
+
+    /** @return array<string, int> group => count, for the chips */
+    #[Computed]
+    public function eventCounts(): array
+    {
+        return collect(array_keys(AuditActions::SECURITY_GROUPS))
+            ->mapWithKeys(fn (string $group) => [$group => $this->eventQuery($group)->count()])
+            ->all();
+    }
+
+    /**
+     * The same view in the Audit Log. Its quick ranges are calendar days,
+     * so "last 24 hours" opens as "from yesterday".
+     */
+    public function auditLogUrl(): string
+    {
+        $tz = ApplicationSetting::current()->timezone;
+        $tz = in_array($tz, timezone_identifiers_list(), true) ? $tz : config('app.timezone');
+
+        return route('audit-logs.index', array_filter([
+            'events' => $this->eventGroup,
+            'range' => match ($this->eventPeriod) { '7d' => '7d', '30d' => '30d', default => null },
+            'from' => $this->eventPeriod === '24h' ? now($tz)->subDay()->toDateString() : null,
+            'search' => $this->eventSearch ?: null,
+        ]));
     }
 
     // ---------------------------------------------------------------- policy
@@ -278,7 +423,7 @@ class SecurityCenter extends Component
     {
         return AuditLog::query()
             ->with('user')
-            ->whereIn('module', self::EVENT_MODULES)
+            ->securityEvents()
             ->latest('id')
             ->limit(5)
             ->get();
@@ -302,11 +447,10 @@ class SecurityCenter extends Component
     public function render(): View
     {
         $events = $this->tab === 'events'
-            ? AuditLog::query()
-                ->with('user')
-                ->whereIn('module', self::EVENT_MODULES)
+            ? $this->eventQuery($this->eventGroup)
+                ->with(['user', 'subject'])
                 ->latest('id')
-                ->paginate(15, pageName: 'eventsPage')
+                ->paginate(20, pageName: 'eventsPage')
             : null;
 
         return view('livewire.security-center', compact('events'));

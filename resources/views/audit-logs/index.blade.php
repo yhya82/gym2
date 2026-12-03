@@ -5,7 +5,7 @@
     $fieldClass = 'min-h-[44px] w-full border-gray-300 bg-white text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
     $labelClass = 'mb-1 block text-xs font-semibold text-gray-700 dark:text-gray-300';
     $hasFilters = collect($filters)->except('signins')->filter()->isNotEmpty();
-    $signinsHidden = ! $filters['signins'] && $filters['module'] !== 'auth';
+    $signinsHidden = ! $filters['signins'] && $filters['module'] !== 'auth' && ! $filters['events'];
     $rangeLabels = ['today' => __('Today'), '7d' => __('Last 7 days'), '30d' => __('Last 30 days')];
     // Quick-range links keep every other filter, drop typed dates and the page.
     $baseQuery = collect(request()->query())->except(['from', 'to', 'range', 'page'])->all();
@@ -25,10 +25,22 @@
         </div>
 
         <form method="GET" action="{{ route('audit-logs.index') }}" class="border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            {{-- Opened from the Security Center: the event group stays applied
+                 (alongside the filters below) until it's removed here. --}}
+            @if ($filters['events'])
+                <input type="hidden" name="events" value="{{ $filters['events'] }}">
+                <p class="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                    {{ __('Showing security events:') }}
+                    <span class="inline-flex items-center gap-1.5 bg-indigo-400 px-2.5 py-1 text-xs font-bold text-brand-ink">
+                        {{ __(AuditActions::SECURITY_GROUPS[$filters['events']][0]) }}
+                        <a href="{{ request()->fullUrlWithQuery(['events' => null, 'page' => null]) }}" aria-label="{{ __('Remove the security events filter') }}" class="text-base leading-none hover:opacity-70">&times;</a>
+                    </span>
+                </p>
+            @endif
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
                 <div class="sm:col-span-2">
                     <label for="search" class="{{ $labelClass }}">{{ __('Search') }}</label>
-                    <input id="search" type="search" name="search" value="{{ $filters['search'] }}" placeholder="{{ __('User, action or description…') }}" class="{{ $fieldClass }}">
+                    <input id="search" type="search" name="search" value="{{ $filters['search'] }}" placeholder="{{ __('User, action, description or IP…') }}" class="{{ $fieldClass }}">
                 </div>
 
                 <div>

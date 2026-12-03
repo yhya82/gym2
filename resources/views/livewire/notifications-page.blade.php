@@ -4,6 +4,7 @@
         'member_created' => ['bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300', 'members', __('New member')],
         'membership_renewed' => ['bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300', 'check-circle', __('Renewal')],
         'membership_expired' => ['bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300', 'clock', __('Expired')],
+        'security_alert' => ['bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300', 'shield', __('Security alert')],
     ];
 @endphp
 

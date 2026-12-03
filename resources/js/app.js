@@ -46,6 +46,13 @@ document.addEventListener('alpine:init', () => {
  * dark mode and the collapsed sidebar.
  */
 function applyStoredHtmlState() {
+    // Same rules as layouts/partials/theme-script.blade.php.
+    const forced = window.__themeForcedAt;
+    if (forced && localStorage.getItem('themeForcedSeen') !== String(forced)) {
+        localStorage.removeItem('theme');
+        localStorage.setItem('themeForcedSeen', String(forced));
+    }
+
     const stored = localStorage.getItem('theme');
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const dark = stored ? stored === 'dark' : (window.__defaultTheme === 'dark' || (!window.__defaultTheme && prefersDark));
@@ -71,6 +78,30 @@ function applyStoredHtmlState() {
 // the flash of the expanded sidebar and its labels.)
 document.addEventListener('livewire:navigating', (event) => {
     event.detail.onSwap(applyStoredHtmlState);
+});
+
+/**
+ * Settings › Appearance was saved: show the gym's theme on this device
+ * straight away. Stored as this device's choice so it sticks; when the
+ * save also reset everyone's choice, this device counts as having seen it.
+ */
+window.addEventListener('theme-saved', (event) => {
+    const { theme, forcedAt } = event.detail ?? {};
+    if (theme !== 'light' && theme !== 'dark') {
+        return;
+    }
+
+    window.__defaultTheme = theme;
+    localStorage.setItem('theme', theme);
+    if (forcedAt) {
+        window.__themeForcedAt = forcedAt;
+        localStorage.setItem('themeForcedSeen', String(forcedAt));
+    }
+
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    if (window.Alpine?.store('theme')) {
+        window.Alpine.store('theme').dark = theme === 'dark';
+    }
 });
 
 // Belt and braces for back/forward restores from Livewire's cache.

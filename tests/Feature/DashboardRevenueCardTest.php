@@ -227,7 +227,8 @@ class DashboardRevenueCardTest extends TestCase
             ->test(AdminDashboard::class)
             ->call('setRevenuePeriod', 'daily')
             ->assertSee(['Outstanding', 'Payments', 'Average payment', 'Per payment', 'Today'])
-            ->assertSee('Live · updates as payments and expenses are recorded')
+            ->assertDontSee('Live · updates as payments and expenses are recorded')
+            ->assertSee(now(config('app.timezone'))->translatedFormat('l j F Y'))
             ->assertSee('Live · updates as expenses are logged');
     }
 

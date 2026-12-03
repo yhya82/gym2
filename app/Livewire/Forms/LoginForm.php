@@ -3,9 +3,9 @@
 namespace App\Livewire\Forms;
 
 use App\Models\ApplicationSetting;
-use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\LoginThreatMonitor;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -226,6 +226,7 @@ class LoginForm extends Form
                 request()->ip(),
                 self::IP_MAX_FAILURES,
             ));
+            app(LoginThreatMonitor::class)->ipBlocked(request()->ip(), self::IP_MAX_FAILURES, self::IP_DECAY_MINUTES);
         }
 
         throw ValidationException::withMessages([
@@ -236,18 +237,13 @@ class LoginForm extends Form
     /**
      * An attempt refused before the password is even checked (locked
      * account, throttled email or IP) never reaches Auth::attempt, so
-     * RecordLoginAttempt doesn't see it. Recording it here keeps the
-     * Security Center's failed-login count honest during an attack —
-     * exactly when it matters.
+     * the Failed listener doesn't see it. Recording it here (marked as
+     * blocked) keeps the Security Center's counts, the audit log and the
+     * threat alerts honest during an attack — exactly when it matters.
      */
     protected function recordBlockedAttempt(?User $user): void
     {
-        LoginAttempt::create([
-            'user_id' => $user?->id,
-            'email' => $this->email,
-            'ip_address' => request()->ip(),
-            'successful' => false,
-        ]);
+        app(LoginThreatMonitor::class)->failed($this->email, $user, request()->ip(), blocked: true);
     }
 
     /**

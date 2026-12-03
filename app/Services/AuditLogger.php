@@ -46,6 +46,11 @@ class AuditLogger
     /**
      * An entry for something the app did by itself, with no person behind
      * it — shown as "System" in the Audit Log.
+     *
+     * $fromRequest: still record the request's IP and browser. For entries
+     * about someone signing in without an account (LoginThreatMonitor),
+     * where that address is the whole point; off by default because most
+     * system entries come from the scheduler, not a visitor.
      */
     public function system(
         string $action,
@@ -53,8 +58,9 @@ class AuditLogger
         string $description,
         ?Model $subject = null,
         array $changes = [],
+        bool $fromRequest = false,
     ): void {
-        $this->write(null, $action, $module, $description, $subject, $changes);
+        $this->write(null, $action, $module, $description, $subject, $changes, $fromRequest);
     }
 
     /**
@@ -87,11 +93,11 @@ class AuditLogger
             ->all();
     }
 
-    private function write(?int $userId, string $action, string $module, string $description, ?Model $subject, array $changes): void
+    private function write(?int $userId, string $action, string $module, string $description, ?Model $subject, array $changes, bool $fromRequest = false): void
     {
         // A console run has no browser; the IP Laravel reports there
         // (127.0.0.1) would be misleading, so neither is stored.
-        $web = ! app()->runningInConsole() || app()->runningUnitTests();
+        $web = (! app()->runningInConsole() || app()->runningUnitTests()) && ($userId !== null || $fromRequest);
 
         AuditLog::create([
             'user_id' => $userId,
@@ -101,8 +107,8 @@ class AuditLogger
             'subject_id' => $subject?->getKey(),
             'description' => $description,
             'changes' => $changes ?: null,
-            'ip_address' => $web && $userId !== null ? Request::ip() : null,
-            'user_agent' => $web && $userId !== null ? Str::limit((string) Request::userAgent(), 250, '') ?: null : null,
+            'ip_address' => $web ? Request::ip() : null,
+            'user_agent' => $web ? Str::limit((string) Request::userAgent(), 250, '') ?: null : null,
         ]);
     }
 

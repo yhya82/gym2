@@ -46,4 +46,16 @@ class SidebarTest extends TestCase
             ->assertDontSee(route('plans.index'), false)
             ->assertDontSee(route('settings.show'), false);
     }
+
+    public function test_log_out_is_only_in_the_account_menu(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+        $html = $this->actingAs($admin)->get('/dashboard')->assertOk()->getContent();
+
+        // One logout form on the page: the top bar's account menu.
+        $this->assertSame(1, substr_count($html, 'action="'.route('logout').'"'));
+        $aside = substr($html, strpos($html, '<aside'), strpos($html, '</aside>') - strpos($html, '<aside'));
+        $this->assertStringNotContainsString(route('logout'), $aside);
+    }
 }

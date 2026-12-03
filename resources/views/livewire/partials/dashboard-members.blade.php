@@ -51,7 +51,7 @@
                 <span class="text-xs font-semibold text-red-700 dark:text-red-400">{{ __(':pct% of all members', ['pct' => $share($expired)]) }}</span>
             @endif
             @if ($expired > 0)
-                <a href="{{ route('members.index', ['status' => 'expired']) }}" wire:navigate class="{{ DashboardUi::BTN }}">{{ __('Renew') }}</a>
+                <a href="{{ route('members.index', ['status' => 'expired']) }}" wire:navigate class="{{ DashboardUi::btn('good') }}">{{ __('Renew') }}</a>
             @endif
         </div>
     </article>
@@ -65,8 +65,8 @@
             <p class="{{ DashboardUi::MID }} break-all"><span class="{{ DashboardUi::CUR }}">{{ $currency }}</span>{{ number_format($outstanding['amount'], 2) }}</p>
             <div class="mt-2 flex flex-wrap items-center justify-between gap-2.5">
                 @if ($outstanding['members'] > 0)
-                    <span class="bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-400">{{ trans_choice(':count member owes|:count members owe', $outstanding['members']) }}</span>
-                    <a href="{{ route('members.index', ['status' => 'owing']) }}" wire:navigate class="{{ DashboardUi::BTN }}">{{ __('View') }}</a>
+                    <span class="bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800 dark:bg-red-500/15 dark:text-red-300">{{ trans_choice(':count member owes|:count members owe', $outstanding['members']) }}</span>
+                    <a href="{{ route('members.index', ['status' => 'owing']) }}" wire:navigate class="{{ DashboardUi::btn('bad') }}">{{ __('View') }}</a>
                 @else
                     <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('Nobody owes anything') }}</span>
                 @endif

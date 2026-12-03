@@ -19,6 +19,7 @@
 
     $tabs = [
         'overview' => __('Overview'),
+        'failed' => __('Failed Logins'),
         'policy' => __('Password Policy'),
         'locked' => __('Locked Accounts'),
         'sessions' => __('Active Sessions'),
@@ -108,6 +109,9 @@
                 @if ($key === 'locked' && $stats['locked_accounts'])
                     <span class="rounded-full bg-amber-100 dark:bg-amber-500/10 px-2 text-xs font-bold text-amber-800 dark:text-amber-400">{{ $stats['locked_accounts'] }}</span>
                 @endif
+                @if ($key === 'failed' && $this->threats->isNotEmpty())
+                    <span title="{{ __('Threats in the last 24 hours') }}" class="rounded-full bg-red-100 dark:bg-red-500/15 px-2 text-xs font-bold text-red-800 dark:text-red-300">{{ $this->threats->count() }}</span>
+                @endif
             </button>
         @endforeach
     </div>
@@ -164,6 +168,20 @@
                     <button type="button" wire:click="selectTab('locked')" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">{{ __('View all') }}</button>
                 </div>
                 <ul class="px-6 py-2">
+                    {{-- Threats from the last 24 hours first, then locked accounts --}}
+                    @foreach ($this->threats->take(5) as $i => $threat)
+                        <li wire:key="threat-{{ $i }}" class="flex items-start gap-3 py-3 border-b border-gray-100 dark:border-gray-700 last:border-0">
+                            <span aria-hidden="true" class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300"><x-icon name="shield" class="h-4 w-4" /></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold text-red-800 dark:text-red-300">{{ $threat['title'] }}</p>
+                                <p class="break-words text-sm text-gray-600 dark:text-gray-300">{{ $threat['detail'] }}</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Last :when', ['when' => $threat['last_at']->diffForHumans()]) }}</p>
+                            </div>
+                        </li>
+                    @endforeach
+                    @if ($this->threats->isNotEmpty())
+                        <li class="py-2.5 border-b border-gray-100 dark:border-gray-700"><button type="button" wire:click="selectTab('failed')" class="text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">{{ __('See failed logins') }} →</button></li>
+                    @endif
                     @forelse ($this->lockedUsers->take(5) as $user)
                         <li wire:key="att-{{ $user->id }}" class="flex items-center justify-between gap-3 py-3 border-b border-gray-100 dark:border-gray-700 last:border-0">
                             <div>
@@ -173,7 +191,9 @@
                             <button type="button" wire:click="unlock({{ $user->id }})" class="min-h-[36px] px-3 rounded-md border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 text-sm font-semibold text-indigo-700 dark:text-indigo-300">{{ __('Unlock') }}</button>
                         </li>
                     @empty
-                        <li class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No locked accounts.') }}</li>
+                        @if ($this->threats->isEmpty())
+                            <li class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No threats and no locked accounts.') }}</li>
+                        @endif
                     @endforelse
                 </ul>
             </section>
@@ -186,6 +206,111 @@
                 @include('livewire.partials.security-event-list', ['events' => $this->recentEvents, 'badgeFor' => fn ($action) => $this->eventBadge($action)])
             </section>
         </div>
+    @endif
+
+    {{-- ============================ Failed Logins ============================ --}}
+    @if ($tab === 'failed')
+        @php
+            $periods = ['24h' => __('Last 24 hours'), '7d' => __('Last 7 days'), '30d' => __('Last 30 days')];
+            $failed = $this->failedLogins;
+        @endphp
+        <section role="tabpanel" aria-labelledby="failed-heading" class="{{ $cardClass }} overflow-hidden" x-data="{ confirmExport: false }">
+            <div class="flex flex-wrap items-start justify-between gap-3 px-6 py-4 border-b border-gray-100 dark:border-gray-700">
+                <div class="min-w-0">
+                    <h2 id="failed-heading" class="text-base font-semibold text-gray-900 dark:text-gray-100">{{ __('Failed logins by email') }}</h2>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Every wrong password and refused sign-in, including emails that have no account.') }}</p>
+                </div>
+                <button type="button" x-on:click="confirmExport = true" @disabled($failed->isEmpty())
+                        class="inline-flex min-h-[40px] items-center gap-2 bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-50">
+                    <x-icon name="download" class="h-4 w-4" />
+                    {{ __('Export CSV') }}
+                </button>
+            </div>
+
+            <div class="flex flex-wrap gap-2 px-6 py-3 border-b border-gray-100 dark:border-gray-700" role="group" aria-label="{{ __('Period') }}">
+                @foreach ($periods as $key => $label)
+                    <button type="button" wire:click="setFailedPeriod('{{ $key }}')" aria-pressed="{{ $failedPeriod === $key ? 'true' : 'false' }}"
+                            @class([
+                                'min-h-[36px] border px-3.5 text-sm font-semibold',
+                                'border-brand-ink bg-brand-ink text-indigo-400 dark:border-indigo-400 dark:bg-indigo-400 dark:text-brand-ink' => $failedPeriod === $key,
+                                'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700' => $failedPeriod !== $key,
+                            ])>{{ $label }}</button>
+                @endforeach
+            </div>
+
+            @if ($failed->isEmpty())
+                <p class="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No failed logins in this period.') }}</p>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-100 dark:divide-gray-700 text-sm">
+                        <thead class="bg-gray-50 dark:bg-gray-700/40 text-xs font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+                            <tr>
+                                <th scope="col" class="px-4 py-2.5 text-left">{{ __('Email') }}</th>
+                                <th scope="col" class="px-4 py-2.5 text-left">{{ __('Account') }}</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">{{ __('Attempts') }}</th>
+                                <th scope="col" class="px-4 py-2.5 text-left">{{ __('IP addresses') }}</th>
+                                <th scope="col" class="px-4 py-2.5 text-left">{{ __('Last attempt') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach ($failed as $row)
+                                @php
+                                    $user = $row['user'];
+                                    $hot = $row['attempts'] >= \App\Services\LoginThreatMonitor::GUESSING_FAILURES;
+                                @endphp
+                                <tr wire:key="failed-{{ md5($row['email']) }}" @class(['bg-red-50/60 dark:bg-red-500/5' => $hot])>
+                                    <td class="px-4 py-3 align-top">
+                                        <span class="break-all font-semibold text-gray-900 dark:text-gray-100">{{ $row['email'] }}</span>
+                                        @if ($hot)
+                                            <span class="ml-1.5 whitespace-nowrap bg-red-100 px-1.5 py-px text-[11px] font-bold text-red-800 dark:bg-red-500/15 dark:text-red-300">{{ __('Possible guessing') }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 align-top">
+                                        @if ($user)
+                                            <a href="{{ route('users.show', $user) }}" wire:navigate class="font-medium text-gray-900 hover:underline dark:text-gray-100">{{ $user->name }}</a>
+                                            @if ($user->trashed())
+                                                <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Deactivated') }}</span>
+                                            @elseif ($user->locked_until?->isFuture())
+                                                <span class="block text-xs font-semibold text-orange-800 dark:text-orange-400">{{ __('Locked until :time', ['time' => $user->locked_until->format('H:i')]) }}</span>
+                                            @endif
+                                        @else
+                                            <span class="bg-gray-100 px-1.5 py-px text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-300">{{ __('No account') }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 align-top text-right tabular-nums">
+                                        <span class="font-bold text-gray-900 dark:text-gray-100">{{ number_format($row['attempts']) }}</span>
+                                        @if ($row['blocked'])
+                                            <span class="block text-xs text-red-700 dark:text-red-400">{{ trans_choice(':count refused while blocked|:count refused while blocked', $row['blocked']) }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 align-top font-mono text-xs text-gray-700 dark:text-gray-300">
+                                        @foreach (array_slice($row['ips'], 0, 3) as $ip)
+                                            <span class="block">{{ $ip }}</span>
+                                        @endforeach
+                                        @if (count($row['ips']) > 3)
+                                            <span class="block font-sans text-gray-500 dark:text-gray-400">{{ __('+:count more', ['count' => count($row['ips']) - 3]) }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 align-top whitespace-nowrap text-gray-600 dark:text-gray-300" title="{{ $row['last_at']->toDayDateTimeString() }}">{{ $row['last_at']->diffForHumans() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+            <template x-teleport="body">
+                <div x-show="confirmExport" x-cloak x-on:keydown.escape.window="confirmExport = false">
+                    <x-confirm-dialog :title="__('Export failed logins?')" trap="confirmExport">
+                        {{ __('Downloads a CSV of :count emails for the :period. It contains email and IP addresses, so store it carefully.', ['count' => $failed->count(), 'period' => mb_strtolower($periods[$failedPeriod])]) }}
+                        <x-slot:footer>
+                            <button type="button" x-on:click="confirmExport = false" class="min-h-[44px] border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700">{{ __('Cancel') }}</button>
+                            <button type="button" wire:click="exportFailedLogins" x-on:click="confirmExport = false" class="min-h-[44px] bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800">{{ __('Download CSV') }}</button>
+                        </x-slot:footer>
+                    </x-confirm-dialog>
+                </div>
+            </template>
+        </section>
     @endif
 
     {{-- =========================== Password Policy =========================== --}}
@@ -473,14 +598,104 @@
 
     {{-- =========================== Security Events =========================== --}}
     @if ($tab === 'events')
-        <section role="tabpanel" class="{{ $cardClass }} overflow-hidden">
-            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700">
-                <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">{{ __('Security events') }}</h2>
-                <a href="{{ route('audit-logs.index', ['module' => 'security']) }}" wire:navigate class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">{{ __('Open in Audit Log') }} →</a>
+        @php
+            $tzName = \App\Models\ApplicationSetting::current()->timezone;
+            $tzName = in_array($tzName, timezone_identifiers_list(), true) ? $tzName : config('app.timezone');
+            $counts = $this->eventCounts;
+            $eventPeriods = ['24h' => __('Last 24 hours'), '7d' => __('Last 7 days'), '30d' => __('Last 30 days'), 'all' => __('All time')];
+            $chipOn = 'bg-indigo-400 text-brand-ink';
+            $chipOff = 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100';
+        @endphp
+        {{-- Refreshes itself every 30 seconds while this tab is on screen. --}}
+        <section role="tabpanel" aria-labelledby="events-heading" class="space-y-4" wire:poll.30s.visible>
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 id="events-heading" class="text-base font-extrabold text-gray-900 dark:text-gray-100">{{ __('Security events') }}</h2>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('Sign-ins, refusals, threats and security changes. Updates every 30 seconds.') }}</p>
+                </div>
+                <a href="{{ $this->auditLogUrl() }}" wire:navigate class="text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open in Audit Log') }} →</a>
             </div>
-            @include('livewire.partials.security-event-list', ['events' => $events, 'badgeFor' => fn ($action) => $this->eventBadge($action)])
+
+            {{-- Toolbar: search, group chips, period --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="relative flex min-w-[220px] flex-1">
+                    <span class="sr-only">{{ __('Search security events') }}</span>
+                    <svg aria-hidden="true" class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    <input type="search" wire:model.live.debounce.400ms="eventSearch" placeholder="{{ __('Search by email, name or IP…') }}"
+                           class="min-h-[44px] w-full border-gray-300 bg-white pl-10 text-base text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 sm:text-sm">
+                </label>
+
+                <div role="group" aria-label="{{ __('Kind of event') }}" class="-mx-4 flex overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                    <div class="flex border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800">
+                        @foreach (\App\Support\AuditActions::SECURITY_GROUPS as $key => [$label])
+                            <button type="button" wire:click="setEventGroup('{{ $key }}')" aria-pressed="{{ $eventGroup === $key ? 'true' : 'false' }}"
+                                    class="flex min-h-[42px] shrink-0 items-center gap-1 whitespace-nowrap px-3.5 text-sm font-semibold {{ $eventGroup === $key ? $chipOn : $chipOff }}">
+                                {{ __($label) }} <span class="font-medium opacity-80">{{ number_format($counts[$key]) }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2">
+                    <span class="sr-only">{{ __('Period') }}</span>
+                    <select wire:change="setEventPeriod($event.target.value)" class="min-h-[44px] border-gray-300 bg-white text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
+                        @foreach ($eventPeriods as $key => $label)
+                            <option value="{{ $key }}" @selected($eventPeriod === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+
+            <x-list.table :label="__('Security events')" min="860px"
+                :columns="[
+                    ['label' => __('Event'), 'w' => '130px'],
+                    ['label' => __('What happened'), 'w' => '2.6fr'],
+                    ['label' => __('Who'), 'w' => '1.2fr'],
+                    ['label' => __('IP address'), 'w' => '1fr'],
+                    ['label' => __('When'), 'w' => '1fr', 'align' => 'right'],
+                ]"
+                :empty="$eventSearch !== '' ? __('No events match “:q”.', ['q' => $eventSearch]) : __('No events of this kind in this period.')">
+                @foreach ($events as $event)
+                    @php
+                        [$badge, $badgeClass] = $this->eventBadge($event->action);
+                        $threat = \App\Support\AuditActions::isThreat($event->action);
+                        $whoUrl = $event->user ? route('users.show', $event->user) : null;
+                        $when = $event->created_at->copy()->setTimezone($tzName);
+                    @endphp
+                    <x-list.row wire:key="ev-{{ $event->id }}" :class="\Illuminate\Support\Arr::toCssClasses([
+                        'border-l-4',
+                        'border-l-red-600 bg-red-50/50 dark:border-l-red-500 dark:bg-red-500/5' => $threat,
+                        'border-l-transparent' => ! $threat,
+                    ])">
+                        <x-list.cell :primary="true">
+                            <span class="inline-block min-w-[96px] px-2 py-0.5 text-center text-xs font-bold {{ $badgeClass }}">{{ $badge }}</span>
+                        </x-list.cell>
+                        <x-list.cell class="col-span-2 md:col-span-1">
+                            <span class="break-words text-gray-800 dark:text-gray-200">{{ $event->description }}</span>
+                        </x-list.cell>
+                        <x-list.cell :label="__('Who')">
+                            @if ($event->isSystem())
+                                <span class="text-gray-500 dark:text-gray-400">{{ __('System') }}</span>
+                            @elseif ($whoUrl)
+                                <a href="{{ $whoUrl }}" wire:navigate class="font-semibold text-gray-900 hover:underline dark:text-gray-100">{{ $event->actorName() }}</a>
+                                @if ($event->user->trashed())
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Deactivated') }}</span>
+                                @endif
+                            @endif
+                        </x-list.cell>
+                        <x-list.cell :label="__('IP address')">
+                            <span class="font-mono text-xs text-gray-700 dark:text-gray-300">{{ $event->ip_address ?? '—' }}</span>
+                        </x-list.cell>
+                        <x-list.cell :label="__('When')" align="right">
+                            <span class="whitespace-nowrap text-gray-700 dark:text-gray-300" title="{{ $when->format('j M Y H:i:s') }}">{{ $event->created_at->diffForHumans() }}</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $when->format('j M, H:i') }}</span>
+                        </x-list.cell>
+                    </x-list.row>
+                @endforeach
+            </x-list.table>
+
             @if ($events->hasPages())
-                <div class="px-6 py-3 border-t border-gray-100 dark:border-gray-700">{{ $events->links() }}</div>
+                <div>{{ $events->links() }}</div>
             @endif
         </section>
     @endif

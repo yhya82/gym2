@@ -134,6 +134,9 @@ class AuditLogController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'signins' => ['nullable', 'boolean'],
+            // From the Security Center's "Open in Audit Log": a group of
+            // security events (AuditActions::SECURITY_GROUPS).
+            'events' => ['nullable', 'in:'.implode(',', array_keys(AuditActions::SECURITY_GROUPS))],
         ]);
 
         $range = $validated['range'] ?? null;
@@ -154,14 +157,17 @@ class AuditLogController extends Controller
             'to' => $to,
             'range' => $range,
             'signins' => (bool) ($validated['signins'] ?? false),
+            'events' => $validated['events'] ?? null,
         ];
     }
 
     private function filteredQuery(array $filters): Builder
     {
         return AuditLog::query()
-            // Asking for the Authentication module is asking for sign-ins.
-            ->withoutSignIns(! $filters['signins'] && $filters['module'] !== 'auth')
+            ->when($filters['events'], fn (Builder $q) => $q->securityEvents($filters['events']))
+            // Asking for the Authentication module, or for security events,
+            // is asking for sign-ins.
+            ->withoutSignIns(! $filters['signins'] && $filters['module'] !== 'auth' && ! $filters['events'])
             ->search($filters['search'])
             ->module($filters['module'])
             ->action($filters['action'])
@@ -179,6 +185,7 @@ class AuditLogController extends Controller
         };
 
         $parts = array_filter([
+            $filters['events'] ? 'security events: '.AuditActions::SECURITY_GROUPS[$filters['events']][0] : null,
             $filters['module'] ? 'module '.$filters['module'] : null,
             $filters['action'] ? 'action '.$filters['action'] : null,
             $user,

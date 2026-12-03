@@ -142,13 +142,17 @@
         <section aria-labelledby="appearance-heading" class="{{ $section }}">
             <div>
                 <h3 id="appearance-heading" class="text-base font-extrabold text-gray-900 dark:text-gray-100">{{ __('Appearance') }}</h3>
-                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('The theme a device starts in. Anyone can still switch with the moon button; their choice stays on that device.') }}</p>
+                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('The gym’s theme. Devices where someone picked their own (with the moon button or the account menu) keep that choice, unless you tick the box below.') }}</p>
             </div>
-            <fieldset class="grid gap-4 sm:grid-cols-2 md:col-span-2">
+            <div class="space-y-4 md:col-span-2">
+            {{-- relative on the fieldset and cards keeps the visually hidden
+                 legend and radios inside them; unanchored, they sat below the
+                 page and made the whole window scroll when a card was clicked. --}}
+            <fieldset class="relative grid gap-4 sm:grid-cols-2">
                 <legend class="sr-only">{{ __('Default theme') }}</legend>
                 @foreach ($themes as $value => $theme)
-                    <label class="cursor-pointer border border-gray-300 bg-white p-3 has-[:checked]:border-2 has-[:checked]:border-indigo-500 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800">
-                        <input type="radio" name="default_theme" value="{{ $value }}" wire:model="default_theme" class="peer sr-only">
+                    <label class="group relative cursor-pointer border border-gray-300 bg-white p-3 has-[:checked]:border-2 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:has-[:checked]:bg-indigo-500/10">
+                        <input type="radio" name="default_theme" value="{{ $value }}" wire:model="default_theme" class="sr-only">
                         <span aria-hidden="true" class="relative block h-20 overflow-hidden border {{ $theme['ground'] }} {{ $theme['line'] }}">
                             <span class="absolute inset-x-0 top-0 h-3.5 bg-brand-bar"></span>
                             <span class="absolute bottom-0 left-0 top-3.5 w-1/4 {{ $theme['side'] }}"></span>
@@ -156,12 +160,21 @@
                             <span class="absolute left-[34%] top-11 h-6 w-[40%] border-t-2 border-brand-edge {{ $theme['card'] }}"></span>
                         </span>
                         <span class="mt-2.5 flex items-center justify-between text-sm font-bold text-gray-900 dark:text-gray-100">
-                            {{ $theme['label'] }}
-                            <span aria-hidden="true" class="h-[18px] w-[18px] rounded-full border-2 border-gray-400 peer-checked:border-[6px] peer-checked:border-indigo-500"></span>
+                            <span>{{ $theme['label'] }}<span class="ml-1.5 hidden text-xs font-semibold text-indigo-700 group-has-[:checked]:inline dark:text-indigo-300">· {{ __('Selected') }}</span></span>
+                            <span aria-hidden="true" class="h-[18px] w-[18px] rounded-full border-2 border-gray-400 group-has-[:checked]:border-[6px] group-has-[:checked]:border-indigo-500"></span>
                         </span>
                     </label>
                 @endforeach
             </fieldset>
+
+            <label class="flex cursor-pointer items-start gap-3 border border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-900/40">
+                <input type="checkbox" wire:model="apply_theme_everywhere" class="mt-0.5 h-4 w-4 shrink-0 border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800">
+                <span class="text-sm">
+                    <span class="block font-semibold text-gray-900 dark:text-gray-100">{{ __('Also switch devices that picked their own theme') }}</span>
+                    <span class="block text-gray-600 dark:text-gray-400">{{ __('On their next page load, every device drops its own choice and follows this setting. People can still switch again afterwards.') }}</span>
+                </span>
+            </label>
+            </div>
         </section>
 
         {{-- Save bar: sticks to the bottom of the screen; lights up once something changes --}}

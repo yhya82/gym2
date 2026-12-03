@@ -31,12 +31,10 @@ class SecurityLoggingTest extends TestCase
     }
 
     /**
-     * audit_logs.user_id is NOT NULL — an attempt against an email that
-     * matches no account has nothing valid to attach a row to, so it must
-     * not try to insert one (that would itself throw). It still isn't
-     * silently dropped: it goes to the application log instead.
+     * An email with no account is audit-logged too, as a System entry
+     * (audit_logs.user_id is nullable), and still goes to the server log.
      */
-    public function test_a_login_attempt_for_an_unknown_email_does_not_error_and_is_not_audit_logged(): void
+    public function test_a_login_attempt_for_an_unknown_email_is_audit_logged_as_system(): void
     {
         Log::spy();
 
@@ -46,7 +44,11 @@ class SecurityLoggingTest extends TestCase
             ->call('login')
             ->assertHasErrors();
 
-        $this->assertSame(0, AuditLog::count());
+        $log = AuditLog::sole();
+        $this->assertNull($log->user_id);
+        $this->assertNotNull($log->ip_address, 'the attempt’s IP is kept even without an account');
+        $this->assertSame('failed-login', $log->action);
+        $this->assertStringContainsString('unknown email "nobody@example.com"', $log->description);
         Log::shouldHaveReceived('warning')->once();
     }
 

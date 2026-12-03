@@ -23,7 +23,7 @@
 @endphp
 
 <div class="flex flex-col gap-3.5">
-    @include('livewire.partials.dashboard-header', ['live' => __('Live · updates as payments and expenses are recorded')])
+    @include('livewire.partials.dashboard-header')
 
     @include('livewire.partials.dashboard-members', ['stats' => $stats, 'outstanding' => $outstanding, 'currency' => $currency])
 
@@ -228,7 +228,7 @@
                 <p class="mt-3.5 break-all text-4xl font-extrabold leading-tight tracking-tight tabular-nums text-gray-900 dark:text-gray-100 sm:text-[40px]">
                     <span class="{{ DashboardUi::CUR }}">{{ $currency }}</span>{{ number_format((float) ($stats['total_expenses'] ?? 0), 2) }}
                 </p>
-                <a href="{{ route('expenses.index', ['create' => 1]) }}" wire:navigate class="{{ DashboardUi::BTN }}">
+                <a href="{{ route('expenses.index', ['create' => 1]) }}" wire:navigate class="{{ DashboardUi::btn('bad') }}">
                     <x-icon name="plus" class="h-4 w-4" aria-hidden="true" />
                     {{ __('Log expense') }}
                 </a>

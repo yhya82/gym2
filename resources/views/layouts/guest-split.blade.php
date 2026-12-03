@@ -7,18 +7,7 @@
 
         <title>{{ __('Log in') }} — {{ \App\Models\ApplicationSetting::current()->application_name }}</title>
 
-        <script>
-            window.__defaultTheme = @json(\App\Models\ApplicationSetting::current()->default_theme->value);
-
-            (function () {
-                const stored = localStorage.getItem('theme');
-                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                const dark = stored ? stored === 'dark' : (window.__defaultTheme === 'dark' || (! window.__defaultTheme && prefersDark));
-                if (dark) {
-                    document.documentElement.classList.add('dark');
-                }
-            })();
-        </script>
+        @include('layouts.partials.theme-script')
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet" />

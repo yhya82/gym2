@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AuditActions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -125,6 +126,7 @@ class AuditLog extends Model
         return $query->where(function (Builder $q) use ($term) {
             $q->where('description', 'like', "%{$term}%")
                 ->orWhere('action', 'like', "%{$term}%")
+                ->orWhere('ip_address', 'like', "%{$term}%")
                 ->orWhereHas('user', function (Builder $u) use ($term) {
                     $u->withTrashed()->where('name', 'like', "%{$term}%");
                 });
@@ -136,6 +138,21 @@ class AuditLog extends Model
      * the Audit Log hides them unless asked. They stay one click away, and
      * a "module = Authentication" filter always shows them.
      */
+    /**
+     * Security events (the auth and security modules), optionally one group
+     * of them — see AuditActions::SECURITY_GROUPS.
+     */
+    public function scopeSecurityEvents(Builder $query, string $group = 'all'): Builder
+    {
+        $groups = AuditActions::SECURITY_GROUPS;
+        $known = array_merge($groups['threats'][1], $groups['signins'][1]);
+
+        return $query
+            ->whereIn('module', AuditActions::SECURITY_MODULES)
+            ->when(in_array($group, ['threats', 'signins'], true), fn (Builder $q) => $q->whereIn('action', $groups[$group][1]))
+            ->when($group === 'admin', fn (Builder $q) => $q->whereNotIn('action', $known));
+    }
+
     public function scopeWithoutSignIns(Builder $query, bool $hide = true): Builder
     {
         return $hide ? $query->where('module', '!=', 'auth') : $query;

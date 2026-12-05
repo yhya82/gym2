@@ -14,6 +14,19 @@
                      </p>
                     @enderror
 
+            @if ($memberStatus === 'active')
+                {{-- Nothing reaches here from the UI any more (Renew is only
+                     offered once a membership has expired), but if it does,
+                     explain instead of showing a form that can only fail. --}}
+                <p class="mt-4 border-l-4 border-green-600 bg-green-50 px-4 py-3 text-sm text-green-900 dark:bg-green-500/10 dark:text-green-200">
+                    {{ __('This membership is still active. It can be renewed once it expires.') }}
+                </p>
+                <div class="flex justify-end pt-4">
+                    <button type="button" x-on:click="$dispatch('close-modal', 'renewal-modal')" class="px-4 py-2 rounded-md border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
+                        {{ __('Close') }}
+                    </button>
+                </div>
+            @else
             <form wire:submit="renew" class="mt-4 space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('Plan') }} *</label>
@@ -52,6 +65,7 @@
                     </button>
                 </div>
             </form>
+            @endif
         </div>
     </x-modal>
 </div>

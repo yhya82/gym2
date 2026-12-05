@@ -46,9 +46,11 @@
                     <button onclick="Livewire.dispatch('edit-member', { memberId: {{ $member->id }} })" class="px-3 py-2 rounded-md border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
                         {{ __('Edit') }}
                     </button>
-                    <button onclick="Livewire.dispatch('renew-member', { memberId: {{ $member->id }} })" class="px-3 py-2 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500">
-                        {{ __('Renew') }}
-                    </button>
+                    @if ($member->status !== \App\Enums\MembershipStatus::Active)
+                        <button onclick="Livewire.dispatch('renew-member', { memberId: {{ $member->id }} })" class="px-3 py-2 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-500">
+                            {{ __('Renew') }}
+                        </button>
+                    @endif
                 </div>
             @else
                 @can('restore', $member)

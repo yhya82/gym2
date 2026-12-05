@@ -84,7 +84,66 @@ class MemberIndexTest extends TestCase
         Livewire::actingAs($admin)->test(MemberIndex::class)
             ->assertSee('GMD 250.00 owed')
             ->assertSee('in 22 days')
-            ->assertSee('34 days ago');
+            ->assertSee('1 month ago')        // 34 days: whole months past 30
+            ->assertDontSee('34 days ago');
+    }
+
+    public function test_long_gaps_read_as_months_then_years(): void
+    {
+        $cases = [
+            0 => 'today',
+            1 => 'in 1 day',
+            29 => 'in 29 days',
+            30 => 'in 1 month',
+            59 => 'in 1 month',        // rounded down, never further off than it is
+            60 => 'in 2 months',
+            -29 => '29 days ago',
+            -30 => '1 month ago',
+            -123 => '4 months ago',
+            -364 => '12 months ago',
+            -365 => '1 year ago',
+            -800 => '2 years ago',
+        ];
+
+        foreach ($cases as $days => $text) {
+            $this->assertSame($text, \App\Support\RelativeDays::format($days), "{$days} days");
+        }
+        $this->assertNull(\App\Support\RelativeDays::format(null));
+    }
+
+    public function test_renew_is_only_offered_once_a_membership_has_expired(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $active = $this->memberWith('Active Awa', MembershipStatus::Active);
+        $expired = $this->memberWith('Expired Ebou', MembershipStatus::Expired, '0.00', -5);
+
+        Livewire::actingAs($admin)->test(MemberIndex::class)
+            ->assertDontSee('Renew early')
+            ->assertDontSeeHtml("\$dispatch('renew-member', { memberId: {$active->id} })")
+            ->assertSeeHtml("\$dispatch('renew-member', { memberId: {$expired->id} })")
+            ->assertSee('Renew membership');
+
+        $this->actingAs($admin)->get(route('members.show', $active))
+            ->assertOk()->assertDontSee("Livewire.dispatch('renew-member'", false);
+        $this->actingAs($admin)->get(route('members.show', $expired))
+            ->assertOk()->assertSee("Livewire.dispatch('renew-member'", false);
+
+        // Opened anyway for an active member: an explanation, not the form.
+        Livewire::actingAs($admin)->test(\App\Livewire\RenewalModal::class)
+            ->call('loadMember', $active->id)
+            ->assertSee('This membership is still active. It can be renewed once it expires.')
+            ->assertDontSee('Payment Amount');
+    }
+
+    public function test_page_descriptions_hide_on_phones_except_the_unread_count(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+        Livewire::actingAs($admin)->test(MemberIndex::class)
+            ->assertSeeHtml('hidden md:block">Everyone registered at the gym.');
+
+        $notifications = $this->actingAs($admin)->get(route('notifications.index'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<p class="ml-\[19px\] mt-1 text-sm text-gray-500 dark:text-gray-400">\s*You/', $notifications);
     }
 
     public function test_archiving_asks_first_and_only_an_admin_can(): void

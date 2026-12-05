@@ -44,7 +44,7 @@
         {{-- Same look as <x-page-intro>; inline because the score card shares this row. --}}
         <div class="min-w-0">
             <h2 class="border-l-[5px] border-brand-hot pl-3.5 text-[26px] font-extrabold leading-tight tracking-tight text-gray-900 dark:text-gray-100">{{ __('Security center') }}</h2>
-            <p class="ml-[19px] mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Password policy, account lockouts and signed-in sessions.') }}</p>
+            <p class="ml-[19px] mt-1 hidden text-sm text-gray-500 dark:text-gray-400 md:block">{{ __('Password policy, account lockouts and signed-in sessions.') }}</p>
         </div>
 
         <div class="flex items-center gap-4 {{ $cardBase }} {{ $scoreEdge }} py-3 pl-3 pr-5">

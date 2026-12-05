@@ -17,29 +17,32 @@
         x-transition:enter="transition ease-out duration-150"
         x-transition:enter-start="opacity-0 scale-95"
         x-transition:enter-end="opacity-100 scale-100"
-        class="absolute right-0 z-50 mt-2 w-80 rounded-md shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black/5 dark:ring-white/10"
+        {{-- Phones: pinned under the top bar, full width less a margin, so it
+             never runs off the screen. Wider screens: drops from the bell. --}}
+        class="fixed inset-x-3 top-[4.5rem] z-50 border border-gray-300 bg-white shadow-xl dark:border-gray-600 dark:bg-gray-800 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96"
         style="display: none;"
     >
-        <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-            <span class="font-medium text-sm text-gray-700 dark:text-gray-200">{{ __('Notifications') }}</span>
+        <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3">
+            <span class="font-bold text-sm text-gray-900 dark:text-gray-100">{{ __('Notifications') }}</span>
             @if ($this->unreadCount > 0)
-                <button wire:click="markAllRead" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                <button wire:click="markAllRead" class="min-h-[36px] text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
                     {{ __('Mark all as read') }}
                 </button>
             @endif
         </div>
 
-        <div class="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+        <div class="max-h-[60vh] overflow-y-auto overscroll-contain divide-y divide-gray-200 dark:divide-gray-700 sm:max-h-80">
             @forelse ($this->notifications as $notification)
-                <div wire:key="notification-{{ $notification->id }}" class="px-4 py-3 text-sm text-gray-800 dark:text-gray-100 bg-indigo-50/50 dark:bg-indigo-500/5 flex items-start justify-between gap-2">
-                    <div>
-                        <p>{{ $notification->message }}</p>
-                        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ $notification->created_at->diffForHumans() }}</p>
+                <div wire:key="notification-{{ $notification->id }}" class="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="break-words leading-snug">{{ $notification->message }}</p>
+                        <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">{{ $notification->created_at->diffForHumans() }}</p>
                     </div>
                     <button
                         wire:click="markAsRead({{ $notification->id }})"
                         title="{{ __('Mark as read') }}"
-                        class="shrink-0 p-1 -m-1 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+                        aria-label="{{ __('Mark as read') }}"
+                        class="shrink-0 flex h-9 w-9 -mr-2 -mt-1.5 items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-indigo-700 dark:hover:bg-gray-700 dark:hover:text-indigo-300"
                     >
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
@@ -47,21 +50,21 @@
                     </button>
                 </div>
             @empty
-                <p class="px-4 py-6 text-sm text-center text-gray-400 dark:text-gray-500">{{ __('No unread notifications.') }}</p>
+                <p class="px-4 py-6 text-sm text-center text-gray-600 dark:text-gray-400">{{ __('No unread notifications.') }}</p>
             @endforelse
         </div>
 
         {{-- Only the newest few are listed here; the rest are a click away. --}}
         @php $more = $this->unreadCount - $this->notifications->count(); @endphp
-        <div class="border-t border-gray-100 dark:border-gray-700 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+        <div class="border-t border-gray-200 dark:border-gray-700 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
             @if ($more > 0)
-                <a href="{{ route('notifications.index', ['filter' => 'unread']) }}" wire:navigate class="font-medium text-gray-600 dark:text-gray-300 hover:underline">
+                <a href="{{ route('notifications.index', ['filter' => 'unread']) }}" wire:navigate class="font-medium text-gray-700 dark:text-gray-300 hover:underline">
                     {{ trans_choice('+ :count more unread|+ :count more unread', $more) }}
                 </a>
             @else
                 <span></span>
             @endif
-            <a href="{{ route('notifications.index') }}" wire:navigate class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+            <a href="{{ route('notifications.index') }}" wire:navigate class="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
                 {{ __('View all notifications') }} →
             </a>
         </div>

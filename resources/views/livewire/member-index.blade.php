@@ -30,12 +30,7 @@
             'expiry' => $sub?->expiry_date?->format('j M Y') ?? '—',
             // Phones: drop the year when it's this year.
             'expiryShort' => $sub?->expiry_date?->format($sub->expiry_date->isSameYear($today) ? 'j M' : 'j M y') ?? '—',
-            'relative' => match (true) {
-                $days === null => null,
-                $days > 0 => trans_choice('in :count day|in :count days', $days),
-                $days === 0 => __('today'),
-                default => trans_choice(':count day ago|:count days ago', abs($days)),
-            },
+            'relative' => \App\Support\RelativeDays::format($days),
             'overdue' => $days !== null && $days < 0,
         ];
     };
@@ -144,14 +139,14 @@
 
         {{-- Phones: a compact table — Member / Status / Expires / ⋯. Plan,
              price, paid and start date are on the member's page (tap the name). --}}
-        @php $phoneCols = 'grid-cols-[minmax(0,1fr)_auto_5.25rem_2.75rem]'; @endphp
+        @php $phoneCols = 'grid-cols-[minmax(0,1fr)_auto_5.25rem_3.75rem]'; @endphp
         <div class="border border-gray-200 border-t-[3px] border-t-indigo-500 bg-white dark:border-gray-700 dark:border-t-indigo-500 dark:bg-gray-800 md:hidden"
              role="table" aria-label="{{ __('Members') }}">
             <div role="row" class="grid {{ $phoneCols }} items-center gap-2 bg-gray-100 py-2.5 pl-3 pr-1 text-[11px] font-semibold uppercase tracking-[.06em] text-gray-900 dark:bg-gray-900/60 dark:text-gray-100">
                 <span role="columnheader">{{ __('Member') }}</span>
                 <span role="columnheader">{{ __('Status') }}</span>
                 <span role="columnheader">{{ __('Expires') }}</span>
-                <span role="columnheader"><span class="sr-only">{{ __('Actions') }}</span></span>
+                <span role="columnheader" class="text-right">{{ __('Actions') }}</span>
             </div>
 
             @forelse ($this->members as $member)
@@ -162,7 +157,7 @@
                     'border-l-transparent' => ! $row['owed'],
                 ])>
                     <div role="cell" class="min-w-0">
-                        <a href="{{ route('members.show', $member) }}" wire:navigate class="block truncate font-semibold text-gray-900 dark:text-gray-100">{{ $member->full_name }}</a>
+                        <a href="{{ route('members.show', $member) }}" wire:navigate class="block break-words font-semibold leading-snug text-gray-900 dark:text-gray-100">{{ $member->full_name }}</a>
                         <span class="block truncate text-xs text-gray-600 dark:text-gray-300">{{ $member->phone_number_formatted }}</span>
                         @if ($row['owed'])
                             <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">

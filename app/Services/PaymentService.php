@@ -38,12 +38,7 @@ class PaymentService
      *                                        renewed instead (creates its
      *                                        own new, active subscription).
      */
-    public function record(
-        Subscription $subscription,
-        string $amount,
-        User $staff,
-        ?Carbon $paymentDate = null,
-    ): Payment {
+    public function record(Subscription $subscription, string $amount,  User $staff, ?Carbon $paymentDate = null, ): Payment {
         // Plain 2-decimal amounts only. Every form validates this already
         // (MoneyRules); this backstop is for any future caller that doesn't —
         // bcmath can't read "1e2", and a third decimal would be truncated
@@ -61,7 +56,7 @@ class PaymentService
 
             if ($locked->status !== MembershipStatus::Active) {
                 throw new SubscriptionNotActiveException(
-                    'This subscription has expired — renew the membership instead of recording a payment against it.'
+                    'This subscription has expired, renew the membership instead of recording a payment against it.'
                 );
             }
 

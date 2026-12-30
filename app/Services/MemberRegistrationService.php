@@ -26,14 +26,8 @@ class MemberRegistrationService
      * created without a payment (Rule 1), since PaymentService itself
      * rejects a zero/negative amount before anything is written.
      */
-    public function register(
-        string $fullName,
-        string $rawPhoneNumber,
-        Plan $plan,
-        Carbon $startDate,
-        string $paymentAmount,
-        User $staff,
-    ): Member {
+    public function register( string $fullName, string $rawPhoneNumber, Plan $plan, Carbon $startDate, string $paymentAmount,User $staff, ): Member 
+       {
         $canonicalPhone = $this->phoneNumbers->canonicalize($rawPhoneNumber);
 
         return DB::transaction(function () use ($fullName, $canonicalPhone, $plan, $startDate, $paymentAmount, $staff) {

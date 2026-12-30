@@ -7,9 +7,7 @@ use App\Services\AuditLogger;
 
 class ApplicationSettingObserver
 {
-    public function __construct(
-        private readonly AuditLogger $audit,
-    ) {}
+    public function __construct( private readonly AuditLogger $audit,) {}
 
     // Only updated() — the singleton row is seeded once, never created or
     // deleted via user action (§20 — "Only Admin can access settings").
